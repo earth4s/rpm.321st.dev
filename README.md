@@ -25,7 +25,7 @@ GitHub Pages should publish the `main` branch from `/(root)`, with custom domain
 Cloudflare DNS for `321st.dev`: CNAME `rpm` pointing to `earth4s.github.io`.
 Do not add the repository name to the DNS target.
 
-There is no build step or deployment workflow required for this layout.
+The GitHub Actions Pages workflow deploys the static site directly. It retrieves the public `rpm-builds` branch of `earth4s/KavitaRPM` and stages signed DNF metadata under `/kavita/`. It runs on pushes to `main`, hourly, and on manual dispatch. Configure Pages to use GitHub Actions as its publishing source.
 
 ## Local preview
 
@@ -39,10 +39,6 @@ Open http://localhost:8000/ in a browser.
 
 ## Publishing packages
 
-Place package files in `packages/` and add download links to
-`packages/index.html`. GitHub Pages does not generate directory listings.
+Kavita's signed RPM packages are published as versioned GitHub Release assets in [earth4s/KavitaRPM](https://github.com/earth4s/KavitaRPM/releases). DNF metadata comes from the separate `rpm-builds` branch. A package is listed only after this branch contains its signed metadata and repository configuration. Private keys are never deployed.
 
-This starter structure does not yet provide DNF/YUM metadata or signing keys.
-Before advertising it as an installable RPM repository, generate valid
-`repodata/` with `createrepo_c`, publish the intended signing key and repository
-configuration, and document supported distributions and architectures.
+Until the first signed RPM release is published, the Packages page reports that no packages are available. See the [KavitaRPM installation and maintainer guide](https://github.com/earth4s/KavitaRPM).

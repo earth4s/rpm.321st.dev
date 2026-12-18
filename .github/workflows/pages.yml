@@ -1,0 +1,69 @@
+name: Publish RPM repository website
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '43 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: earth4s/KavitaRPM
+          ref: rpm-builds
+          path: rpm-metadata
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - name: Assemble website with public metadata
+        run: |
+          mkdir -p _site/kavita
+          rsync -a --exclude '.git/' --exclude '.github/' --exclude 'rpm-metadata/' --exclude '_site/' ./ _site/
+          for path in stable nightly keys kavita-stable.repo kavita-nightly.repo; do
+            if [ -e "rpm-metadata/$path" ]; then
+              cp -a "rpm-metadata/$path" _site/kavita/
+            fi
+          done
+          python3 - <<'PY'
+          import html
+          from pathlib import Path
+          root = Path('_site/kavita')
+          rows = []
+          for channel in ('stable', 'nightly'):
+              marker = root / channel / 'latest-release'
+              repo = root / f'kavita-{channel}.repo'
+              if marker.is_file() and repo.is_file():
+                  tag = marker.read_text().strip()
+                  rows.append(f'<li>{html.escape(channel.title())}: <a href="../kavita/{channel}/latest-release">{html.escape(tag)}</a> — <a href="../kavita/kavita-{channel}.repo">DNF configuration</a> — <a href="https://github.com/earth4s/KavitaRPM/releases/tag/{html.escape(tag, quote=True)}">RPM downloads</a></li>')
+          items = '<ul>' + ''.join(rows) + '</ul>' if rows else '<p>No signed RPM packages have been published yet.</p>'
+          page = Path('_site/packages/index.html')
+          content = page.read_text()
+          content = content.replace('<p>No packages have been published yet.</p>', items).replace('<p>Package download links will be listed here when available.</p>', '<p>Verify the signing fingerprint independently before trusting repository keys. See the <a href="https://github.com/earth4s/KavitaRPM#install-after-signed-packages-are-published">installation guide</a>.</p>')
+          page.write_text(content)
+          if rows:
+              index = Path('_site/index.html')
+              index.write_text(index.read_text().replace('This site is being prepared. DNF/YUM repository metadata is not available yet.', 'Signed DNF repository configurations and download links are available on the Packages page.'))
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
