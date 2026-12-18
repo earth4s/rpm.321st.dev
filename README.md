@@ -19,7 +19,7 @@ Website: https://rpm.321st.dev/
 
 ## Hosting
 
-GitHub Pages should publish the `main` branch from `/(root)`, with custom domain
+GitHub Pages deploys through GitHub Actions from `main`, with custom domain
 `rpm.321st.dev` and HTTPS enabled.
 
 Cloudflare DNS for `321st.dev`: CNAME `rpm` pointing to `earth4s.github.io`.
@@ -42,3 +42,13 @@ Open http://localhost:8000/ in a browser.
 Kavita's signed RPM packages are published as versioned GitHub Release assets in [earth4s/KavitaRPM](https://github.com/earth4s/KavitaRPM/releases). DNF metadata comes from the separate `rpm-builds` branch. A package is listed only after this branch contains its signed metadata and repository configuration. Private keys are never deployed.
 
 Until the first signed RPM release is published, the Packages page reports that no packages are available. See the [KavitaRPM installation and maintainer guide](https://github.com/earth4s/KavitaRPM).
+
+## Kavita public keys
+
+[Public key directory](https://rpm.321st.dev/kavita/keys/)
+
+- `kavita/keys/` contains the public key page. Pages adds the live certificate `RPM-GPG-KEY-321st`, `FINGERPRINT` and `SIGNING-FINGERPRINT` from KavitaRPM's `rpm-builds` branch.
+- `kavita/keys/staged/` accepts optional ASCII-armored public certificates before a rotation. Use the uppercase primary fingerprint as the filename, e.g. `<PRIMARY>.asc`. Verify the fingerprint independently and remove the staged copy after rollover. DNF uses only the live URL.
+- `kavita/keys/archive/` receives historical public certificates from the same build branch. Each filename includes the primary fingerprint and SHA-256 digest of the certificate so successive subkeys under one primary retain separate snapshots.
+
+Never commit a private key, passphrase or revocation certificate here. Pages validates the public certificates and fingerprint files before deployment. See the [maintainer instructions](https://github.com/earth4s/KavitaRPM#configure-signing) for the protected signing environment.

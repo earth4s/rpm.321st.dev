@@ -37,11 +37,18 @@ jobs:
         run: |
           mkdir -p _site/kavita
           rsync -a --exclude '.git/' --exclude '.github/' --exclude 'rpm-metadata/' --exclude '_site/' ./ _site/
-          for path in stable nightly keys kavita-stable.repo kavita-nightly.repo; do
+          for path in stable nightly kavita-stable.repo kavita-nightly.repo; do
             if [ -e "rpm-metadata/$path" ]; then
               cp -a "rpm-metadata/$path" _site/kavita/
             fi
           done
+          # The website owns the key page and staged certificates. The builder owns live keys and history.
+          for path in RPM-GPG-KEY-321st FINGERPRINT SIGNING-FINGERPRINT archive; do
+            if [ -e "rpm-metadata/keys/$path" ]; then
+              cp -a "rpm-metadata/keys/$path" _site/kavita/keys/
+            fi
+          done
+          python3 .github/scripts/public_keys.py
           python3 - <<'PY'
           import html
           from pathlib import Path
