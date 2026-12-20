@@ -246,14 +246,14 @@ class SiteTests(unittest.TestCase):
         # With no transaction-level switches, only nightly must be enabled.
         output = subprocess.check_output(command + ["repolist", "--enabled"],
                                          text=True, stderr=subprocess.STDOUT)
-        self.assertIn("kavita-nightly", output)
-        self.assertNotIn("kavita-stable", output)
+        self.assertRegex(output, r"(?m)^kavita-nightly\s")
+        self.assertNotRegex(output, r"(?m)^kavita-stable(?:\s|$)")
         (repos / "kavita-stable.repo").unlink()
         output = subprocess.check_output(command + ["--disablerepo=kavita-stable*",
                                          "--enablerepo=kavita-nightly", "repolist", "--enabled"],
                                          text=True, stderr=subprocess.STDOUT)
-        self.assertIn("kavita-nightly", output)
-        self.assertNotIn("kavita-stable", output)
+        self.assertRegex(output, r"(?m)^kavita-nightly\s")
+        self.assertNotRegex(output, r"(?m)^kavita-stable(?:\s|$)")
 
 
 if __name__ == "__main__":
