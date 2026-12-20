@@ -122,7 +122,7 @@ class SiteTests(unittest.TestCase):
             packages.validate_catalogs(self.index)
 
     def test_download_accessible_name_contains_visible_phrase(self):
-        for channel in ("stable", "nightly"):
+        for channel in ("stable",):
             for arch in ("x86_64", "aarch64"):
                 with self.subTest(channel=channel, arch=arch):
                     tag = self.catalogs(channel, arch)
@@ -156,136 +156,84 @@ class SiteTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             packages.channel_tag("stable", SIGNER)
 
-    def test_nightly_update_stops_backs_up_upgrades_and_restarts(self):
-        text = unescape(packages.instructions("nightly", "1.2.3-1"))
-        stages = ["systemctl stop", "tar -C /var/lib/kavita", "upgrade kavita", "systemctl start"]
-        positions = [text.index(stage) for stage in stages]
-        self.assertEqual(positions, sorted(positions))
-        self.assertIn("--disablerepo='kavita-stable*' --enablerepo=kavita-nightly upgrade kavita", text)
-        self.assertIn("install -d -m 0700 /var/backups/kavita", text)
-        self.assertIn("Later ordinary DNF upgrades will also use nightly", text)
-        self.assertIn("&&", text)
-
-    def test_generated_shell_examples_parse(self):
-        for channel in ("stable", "nightly"):
-            text = packages.instructions(channel, "1.2.3-1")
-            for command in text.split("<pre><code>")[1:]:
-                command = unescape(command.split("</code></pre>")[0])
-                subprocess.run(["bash", "-n"], input=command, text=True, check=True)
-
-    def run_repository_setup(self, existing_stable=False, existing_nightly=False,
-                             selected="nightly", published=("stable", "nightly")):
+    def run_stable_setup(self):
         work = self.root / "work"
-        fixtures = self.root / "downloads"
         repos = self.root / "repos"
         tools = self.root / "bin"
-        for directory in (work, fixtures, repos, tools):
+        for directory in (work, repos, tools):
             directory.mkdir(exist_ok=True)
-        for path in fixtures.glob("*.repo"):
-            path.unlink()
-        for channel, enabled in (("stable", 1), ("nightly", 0)):
-            text = (f"[kavita-{channel}]\nname=321st Kavita {channel}\n"
-                    f"baseurl=https://example.invalid/{channel}/$basearch/\n"
-                    f"enabled={enabled}\ngpgcheck=1\nrepo_gpgcheck=1\nsslverify=1\n")
-            if channel in published:
-                (fixtures / f"kavita-{channel}.repo").write_text(text)
-            if (channel == "stable" and existing_stable) or (channel == "nightly" and existing_nightly):
-                (repos / f"kavita-{channel}.repo").write_text(text.replace("enabled=0", "enabled=1"))
-        # Execute the real sed/install operations in a disposable repository directory.
-        # Curl only copies fixtures; sudo only redirects install's destination.
+        fixture = self.root / "stable.repo"
+        fixture.write_text("[kavita-stable]\nname=321st Kavita stable\n"
+                           "baseurl=https://example.invalid/stable/$basearch/\nenabled=1\n"
+                           "gpgcheck=1\nrepo_gpgcheck=1\nsslverify=1\n")
         curl = tools / "curl"
         curl.write_text("#!/usr/bin/env python3\nimport os,shutil,sys\n"
-                        "shutil.copyfile(os.path.join(os.environ['TEST_DOWNLOADS'], "
-                        "sys.argv[3].rsplit('/', 1)[1]), sys.argv[2])\n")
+                        "assert sys.argv[3].endswith('/kavita-stable.repo')\n"
+                        "shutil.copyfile(os.environ['TEST_FIXTURE'],sys.argv[2])\n")
         sudo = tools / "sudo"
         sudo.write_text("#!/usr/bin/env python3\nimport os,subprocess,sys\n"
-                        "args=sys.argv[1:]\n"
-                        "assert args[:3] == ['install', '-m', '0644']\n"
-                        "assert args[-1] == '/etc/yum.repos.d/'\n"
-                        "args[-1]=os.environ['TEST_REPOS']\n"
-                        "subprocess.run(args,check=True)\n")
+                        "args=sys.argv[1:]\nassert args[:3]==['install','-m','0644']\n"
+                        "assert args[-1]=='/etc/yum.repos.d/'\n"
+                        "args[-1]=os.environ['TEST_REPOS']\nsubprocess.run(args,check=True)\n")
         curl.chmod(0o755)
         sudo.chmod(0o755)
-        env = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"],
-                   TEST_DOWNLOADS=str(fixtures), TEST_REPOS=str(repos))
-        subprocess.run(["bash", "-eu", "-c", packages.repository_setup(selected)],
-                       cwd=work, env=env, check=True)
+        env = dict(os.environ, PATH=str(tools)+os.pathsep+os.environ['PATH'],
+                   TEST_FIXTURE=str(fixture), TEST_REPOS=str(repos))
+        subprocess.run(['bash','-eu','-c',packages.repository_setup()], cwd=work, env=env, check=True)
+        return repos
+
+    def test_stable_setup_installs_only_the_public_repository(self):
+        repos = self.run_stable_setup()
+        self.assertEqual([p.name for p in repos.iterdir()], ['kavita-stable.repo'])
         config = configparser.ConfigParser()
-        config.read([str(path) for path in repos.glob("*.repo")])
-        return config, repos
+        config.read(repos / 'kavita-stable.repo')
+        for option in ('enabled','gpgcheck','repo_gpgcheck','sslverify'):
+            self.assertTrue(config.getboolean('kavita-stable', option))
+        commands = unescape(packages.instructions('1.2.3-1'))
+        self.assertIn("--disablerepo='kavita-*' --enablerepo=kavita-stable install kavita", commands)
 
-    def test_nightly_selection_is_persistent_for_fresh_and_existing_setups(self):
-        for stable, nightly in ((False, False), (True, False), (False, True), (True, True)):
-            with self.subTest(stable=stable, nightly=nightly):
-                config, _ = self.run_repository_setup(stable, nightly)
-                self.assertFalse(config.getboolean("kavita-stable", "enabled"))
-                self.assertTrue(config.getboolean("kavita-nightly", "enabled"))
-                for channel in ("stable", "nightly"):
-                    for option in ("gpgcheck", "repo_gpgcheck", "sslverify"):
-                        self.assertTrue(config.getboolean(f"kavita-{channel}", option))
-                # A second invocation also preserves the saved choice.
-                config, _ = self.run_repository_setup()
-                self.assertFalse(config.getboolean("kavita-stable", "enabled"))
-                self.assertTrue(config.getboolean("kavita-nightly", "enabled"))
-                for directory in ("repos", "work"):
-                    for path in (self.root / directory).glob("*.repo"):
-                        path.unlink()
+    def test_stable_shell_examples_parse(self):
+        commands = unescape(packages.instructions('1.2.3-1')).split('<pre><code>')[1].split('</code></pre>')[0]
+        subprocess.run(['bash','-n'],input=commands,text=True,check=True)
 
-    def test_both_nightly_command_blocks_save_channel_choice_and_use_glob(self):
-        html = unescape(packages.instructions("nightly", "1.2.3-1"))
-        blocks = [part.split("</code></pre>")[0] for part in html.split("<pre><code>")[1:]]
-        self.assertEqual(len(blocks), 2)
-        for block in blocks:
-            self.assertIn(packages.repository_setup("nightly"), block)
-            self.assertIn("--disablerepo='kavita-stable*'", block)
-            self.assertLess(block.index("sed -i"), block.index("sudo dnf"))
+    @unittest.skipUnless(shutil.which('dnf'), 'DNF CLI integration runs in GitHub Actions')
+    def test_real_dnf_stable_setup(self):
+        repos = self.run_stable_setup()
+        output = subprocess.check_output(['dnf','--releasever=9','--noplugins',
+            f'--setopt=reposdir={repos}', f'--setopt=cachedir={self.root / "cache"}',
+            f'--setopt=persistdir={self.root / "persist"}', f'--setopt=logdir={self.root / "logs"}',
+            '--disablerepo=kavita-*','--enablerepo=kavita-stable','repolist','--enabled'],
+            text=True,stderr=subprocess.STDOUT)
+        rows = {line.split()[0] for line in output.splitlines() if line.startswith('kavita-')}
+        self.assertEqual(rows, {'kavita-stable'})
 
-    @unittest.skipUnless(shutil.which("dnf"), "DNF CLI integration runs in GitHub Actions")
-    def test_real_dnf_persistent_selection_and_nightly_only_glob(self):
-        _, repos = self.run_repository_setup(existing_stable=True, published=("nightly",))
-        command = ["dnf", "--releasever=9", "--noplugins",
-                   f"--setopt=reposdir={repos}", f"--setopt=cachedir={self.root / 'cache'}",
-                   f"--setopt=persistdir={self.root / 'persist'}",
-                   f"--setopt=logdir={self.root / 'logs'}"]
-        # With no transaction-level switches, only nightly must be enabled.
-        output = subprocess.check_output(command + ["repolist", "--enabled"],
-                                         text=True, stderr=subprocess.STDOUT)
-        self.assertRegex(output, r"(?m)^kavita-nightly\s")
-        self.assertNotRegex(output, r"(?m)^kavita-stable(?:\s|$)")
-
-        (repos / "kavita-stable.repo").unlink()
-        output = subprocess.check_output(command + ["--disablerepo=kavita-stable*",
-                                         "--enablerepo=kavita-nightly", "repolist", "--enabled"],
-                                         text=True, stderr=subprocess.STDOUT)
-        self.assertRegex(output, r"(?m)^kavita-nightly\s")
-        self.assertNotRegex(output, r"(?m)^kavita-stable(?:\s|$)")
-
-        # Switching to stable must persistently disable previously enabled nightly.
-        self.run_repository_setup(existing_nightly=True, selected="stable", published=("stable",))
-        output = subprocess.check_output(command + ["repolist", "--enabled"],
-                                         text=True, stderr=subprocess.STDOUT)
-        self.assertRegex(output, r"(?m)^kavita-stable\s")
-        self.assertNotRegex(output, r"(?m)^kavita-nightly(?:\s|$)")
-
-    def test_nightly_only_publication_does_not_require_stable_download(self):
-        config, _ = self.run_repository_setup(existing_stable=True, published=("nightly",))
-        self.assertTrue(config.getboolean("kavita-nightly", "enabled"))
-        self.assertFalse(config.getboolean("kavita-stable", "enabled"))
-        self.assertNotIn("curl -fsSLo kavita-stable.repo", packages.repository_setup("nightly"))
-
-    def test_stable_only_publication_disables_existing_enabled_nightly(self):
-        config, _ = self.run_repository_setup(existing_nightly=True, selected="stable",
-                                             published=("stable",))
-        self.assertTrue(config.getboolean("kavita-stable", "enabled"))
-        self.assertFalse(config.getboolean("kavita-nightly", "enabled"))
-        for channel in ("stable", "nightly"):
-            for option in ("gpgcheck", "repo_gpgcheck", "sslverify"):
-                self.assertTrue(config.getboolean(f"kavita-{channel}", option))
-        html = unescape(packages.instructions("stable", "1.2.3-1"))
-        self.assertIn(packages.repository_setup("stable"), html)
-        self.assertIn("--disablerepo='kavita-nightly*' --enablerepo=kavita-stable install kavita", html)
-        self.assertNotIn("curl -fsSLo kavita-nightly.repo", html)
+    def test_assembly_stages_only_allowlisted_repository_files(self):
+        script = Path(__file__).with_name('build.sh').resolve()
+        work = self.root / 'assembly'
+        work.mkdir()
+        for name in ('.nojekyll','404.html','CNAME','favicon.svg','index.html','robots.txt','sitemap.xml'):
+            (work / name).write_text('placeholder')
+        for name in ('assets','packages','kavita/keys','rpm-metadata/stable','rpm-metadata/internal'):
+            (work / name).mkdir(parents=True,exist_ok=True)
+        (work / 'rpm-metadata/stable/catalog').write_text('public')
+        (work / 'rpm-metadata/kavita-stable.repo').write_text('public')
+        (work / 'rpm-metadata/internal/secret-marker').write_text('excluded')
+        (work / 'rpm-metadata/kavita-internal.repo').write_text('excluded')
+        tools = work / 'bin'
+        tools.mkdir()
+        python = tools / 'python3'
+        python.write_text('#!/bin/sh\nexit 0\n')
+        python.chmod(0o755)
+        env = dict(os.environ, PATH=str(tools)+os.pathsep+os.environ['PATH'])
+        subprocess.run(['bash',str(script)],cwd=work,env=env,check=True)
+        artifact = work / '_site/kavita'
+        self.assertEqual({p.name for p in artifact.iterdir()}, {'keys','stable','kavita-stable.repo'})
+        self.assertFalse(any('secret-marker' in str(p) for p in artifact.rglob('*')))
+        # An old output directory must never retain files from an earlier publication.
+        self.assertNotEqual(subprocess.run(['bash',str(script)],cwd=work,env=env,
+                                          capture_output=True).returncode, 0)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     unittest.main()
+
