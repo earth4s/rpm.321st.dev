@@ -54,10 +54,16 @@ def render():
         ids = public_cert(active)
         check(ids[0] == marker(primary) and marker(signer) in ids[1:],
               "Active public certificate does not match both fingerprints")
-        links = ('<p><a href="RPM-GPG-KEY-321st">Download the current public certificate</a></p>'
-                 f'<p><a href="FINGERPRINT">Primary key</a> <code>{ids[0]}</code></p>'
-                 f'<p><a href="SIGNING-FINGERPRINT">Signing subkey</a> <code>{marker(signer)}</code></p>')
-        html = html.replace("<p>No signing certificate has been published yet.</p>", links)
+        links = ('<dl class="keys">'
+                 '<dt><a href="FINGERPRINT">Primary key</a></dt>'
+                 f'<dd><code>{ids[0]}</code></dd>'
+                 '<dt><a href="SIGNING-FINGERPRINT">Signing subkey</a></dt>'
+                 f'<dd><code>{marker(signer)}</code></dd></dl>'
+                 '<a class="action" href="RPM-GPG-KEY-321st" download>Download public key ↓</a>')
+    else:
+        links = '<p>No certificate is available.</p>'
+    check(html.count("<!-- certificate -->") == 1, "Missing certificate placeholder")
+    html = html.replace("<!-- certificate -->", links)
     for directory, label in zip(folders, ("upcoming", "archived")):
         links = []
         for path in sorted(directory.iterdir()):

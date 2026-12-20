@@ -1,47 +1,38 @@
 # rpm.321st.dev
 
-Static website for the 321st RPM repository.
+[Installation guide](https://rpm.321st.dev/) · [Kavita packages](https://rpm.321st.dev/packages/) · [Public signing keys](https://rpm.321st.dev/kavita/keys/)
 
-Website: https://rpm.321st.dev/
+The site provides DNF setup commands for stable and nightly Kavita builds,
+direct downloads for x86_64 and ARM64, and the active signing fingerprints.
+Stable is enabled by default. Nightly is opt-in and its installation command
+selects the published nightly version explicitly.
 
-## Structure
+## Publishing
 
-- `index.html`: homepage.
-- `packages/index.html`: package listing; add explicit links as packages are published.
-- `assets/css/main.css`: shared stylesheet.
-- `assets/js/main.js`: optional browser JavaScript.
-- `assets/images/` and `assets/fonts/`: local assets.
-- `404.html`: custom error page.
-- `favicon.svg`: site icon.
-- `robots.txt` and `sitemap.xml`: crawler configuration.
-- `CNAME`: custom domain.
-- `.nojekyll`: serve plain static files without Jekyll.
+GitHub Pages uses GitHub Actions to deploy on pushes to `main`, hourly and on
+manual dispatch. The custom domain is `rpm.321st.dev` with HTTPS enabled.
+In Cloudflare DNS, the `rpm` CNAME points to `earth4s.github.io`.
 
-## Hosting
+The workflow checks out the public [rpm-builds branch](https://github.com/earth4s/KavitaRPM/tree/rpm-builds)
+in `rpm-metadata/`. The RPM binaries stay on [GitHub Releases](https://github.com/earth4s/KavitaRPM/releases).
 
-GitHub Pages deploys through GitHub Actions from `main`, with custom domain
-`rpm.321st.dev` and HTTPS enabled.
+- `.github/scripts/build.sh` assembles the website and public repository files under `_site/`.
+- `.github/scripts/public_keys.py` checks the public certificates and renders the key directory.
+- `.github/scripts/packages.py` checks each signed metadata index, the primary catalog checksum and the DNF configuration. It reads versions, build dates, file sizes and download links from the catalogs. Both architectures must have the same version within each channel.
 
-Cloudflare DNS for `321st.dev`: CNAME `rpm` pointing to `earth4s.github.io`.
-Do not add the repository name to the DNS target.
-
-The GitHub Actions Pages workflow deploys the static site directly. It retrieves the public `rpm-builds` branch of `earth4s/KavitaRPM` and stages signed DNF metadata under `/kavita/`. It runs on pushes to `main`, hourly, and on manual dispatch. Configure Pages to use GitHub Actions as its publishing source.
+The workflow stops before upload if validation fails. The installation test link on the homepage records a specific test run. Update it only when a newer run verifies both channels on both architectures.
 
 ## Local preview
 
-From the repository root, use a static HTTP server, for example:
+From a clean checkout with Bash, Git, Python 3 and GnuPG installed, run the same build as Pages.
 
 ```bash
-python3 -m http.server 8000
+git clone --depth 1 --branch rpm-builds https://github.com/earth4s/KavitaRPM.git rpm-metadata
+bash .github/scripts/build.sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory _site
 ```
 
-Open http://localhost:8000/ in a browser.
-
-## Publishing packages
-
-Kavita's signed RPM packages are published as versioned GitHub Release assets in [earth4s/KavitaRPM](https://github.com/earth4s/KavitaRPM/releases). DNF metadata comes from the separate `rpm-builds` branch. A package is listed only after this branch contains its signed metadata and repository configuration. Private keys are never deployed.
-
-Until the first signed RPM release is published, the Packages page reports that no packages are available. See the [KavitaRPM installation and maintainer guide](https://github.com/earth4s/KavitaRPM).
+Open [the local preview](http://127.0.0.1:8000/). Before rebuilding, move or remove the generated `_site/` directory. Refresh the public metadata with `git -C rpm-metadata pull --ff-only`.
 
 ## Kavita public keys
 
