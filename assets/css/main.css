@@ -156,3 +156,18 @@ footer a, footer span { color: var(--quiet); }
   }
   .terminal, pre { background: #07111f; }
 }
+
+.site-guide dt { font-weight: 650; color: var(--ink); }
+.site-guide dd { margin: 4px 0 18px; }
+.site-guide dd code { display: inline; margin: 0; font-size: .91em; }
+.breadcrumb { margin: 0 0 18px; font-size: .9rem; }
+.wiki-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; align-items: start; }
+.wiki-toc { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.wiki-toc h2 { font-size: 1rem; margin-bottom: 10px; }
+.wiki-toc a { padding: 9px 0; border: 0; font-size: .9rem; }
+.wiki-content { min-width: 0; }
+.wiki-content section { scroll-margin-top: 24px; margin-bottom: 36px; }
+@media (max-width: 840px) {
+  .wiki-layout { grid-template-columns: 1fr; gap: 28px; }
+  .wiki-toc { width: 100%; }
+}

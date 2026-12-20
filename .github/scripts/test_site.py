@@ -213,7 +213,7 @@ class SiteTests(unittest.TestCase):
         work.mkdir()
         for name in ('.nojekyll','404.html','CNAME','favicon.svg','index.html','robots.txt','sitemap.xml'):
             (work / name).write_text('placeholder')
-        for name in ('assets','packages','kavita/keys','rpm-metadata/stable','rpm-metadata/internal'):
+        for name in ('assets','packages','wiki/kavita','kavita/keys','rpm-metadata/stable','rpm-metadata/internal'):
             (work / name).mkdir(parents=True,exist_ok=True)
         (work / 'rpm-metadata/stable/catalog').write_text('public')
         (work / 'rpm-metadata/kavita-stable.repo').write_text('public')
