@@ -1,55 +1,28 @@
-# rpm.321st.dev
+# 321st RPM Repository
 
-[Install Kavita](https://rpm.321st.dev/) · [Download RPMs](https://rpm.321st.dev/packages/) · [Public signing keys](https://rpm.321st.dev/kavita/keys/)
+[rpm.321st.dev](https://rpm.321st.dev/) is the public website for unofficial,
+stable Kavita RPM packages for x86_64 and aarch64 (ARM64) systems.
 
-This public site provides stable Kavita RPMs for x86_64 and aarch64 (ARM64),
-DNF installation instructions, and signing-key fingerprints.
+The site helps visitors find installation instructions, download packages for
+their architecture, and view public signing-key information.
 
-## Publishing
+## Site pages
 
-GitHub Pages deploys from `main` on pushes, hourly, and on manual dispatch.
-The custom domain is `rpm.321st.dev`; its Cloudflare CNAME points to
-`earth4s.github.io`.
+| Page | Purpose |
+| --- | --- |
+| [Home](https://rpm.321st.dev/) | Introduces the packages and provides DNF installation and service-start instructions. |
+| [Packages](https://rpm.321st.dev/packages/) | Lists available stable releases and downloads for each architecture. |
+| [Signing keys](https://rpm.321st.dev/kavita/keys/) | Displays public signing-key fingerprints and certificate downloads. |
 
-The workflow retrieves `earth4s/KavitaRPM:rpm-builds` into `rpm-metadata/`.
-The site stages only the stable repository, its configuration, and public
-signing certificates. RPM downloads remain on GitHub Releases.
+## Layout
 
-- `.github/scripts/build.sh` assembles the public artifact using an explicit file list.
-- `.github/scripts/public_keys.py` validates and renders public certificates.
-- `.github/scripts/packages.py` verifies signatures, all referenced catalog checksums,
-  the advertised signer, and DNF signature settings before rendering package details.
+| Path | Contents |
+| --- | --- |
+| `index.html` | Homepage and installation guide. |
+| `packages/index.html` | Package listing page. |
+| `kavita/keys/index.html` | Public signing-key page. |
+| `assets/` | Shared styles, scripts, images, and fonts. |
+| `404.html` | Page-not-found guidance. |
 
-Validation failures stop publication. Both supported architectures must have the
-same stable version. Update the installation-test link when a newer test run
-verifies the stable packages on both architectures.
-
-## Local preview and tests
-
-Use Bash, Git, Python 3 and GnuPG to build the site:
-
-```bash
-git clone --depth 1 --branch rpm-builds https://github.com/earth4s/KavitaRPM.git rpm-metadata
-bash .github/scripts/build.sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory _site
-```
-
-Open http://127.0.0.1:8000/. Remove the generated `_site/` directory before rebuilding.
-
-Run the regression checks with Python 3 and Node.js:
-
-```bash
-python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
-node --test .github/scripts/test_main.mjs
-```
-
-The dedicated CI job also verifies stable repository setup using the real DNF CLI.
-
-## Public signing keys
-
-The live certificate and fingerprints come from the build repository's `keys/`
-directory. `kavita/keys/staged/` holds public certificates pending approval;
-`kavita/keys/archive/` holds historical public certificates.
-
-Confirm fingerprints through an independent trusted source. Never commit private
-keys or passphrases. See the [signing guide](https://github.com/earth4s/KavitaRPM#configure-signing).
+The pages share a common header, navigation, and footer, with layouts that adapt
+to desktop and mobile screens.
