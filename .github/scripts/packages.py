@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from html import escape
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree as ET
+from key_presentation import fingerprint_card
 
 site = Path("_site")
 root = site / "kavita"
@@ -180,8 +181,7 @@ def render():
     require(panels, "No published packages found")
     for path, elements in [
         ("index.html", {"installation": "\n".join(panels),
-                        "fingerprints": (f'<dl class="keys"><dt>Primary key</dt><dd><code>{primary}</code></dd>'
-                                         f'<dt>Signing subkey</dt><dd><code>{signer}</code></dd></dl>')}),
+                        "fingerprints": fingerprint_card(primary, "kavita-gpg-fingerprint")}),
         ("packages/index.html", {"releases": '<div class="listings">' + "".join(listings) + "</div>"})
     ]:
         page = site / path
