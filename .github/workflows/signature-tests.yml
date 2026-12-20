@@ -1,0 +1,22 @@
+name: Metadata signature tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signature-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Test metadata signature acceptance, including expired signing subkeys
+        run: python3 .github/scripts/test_packages.py -v

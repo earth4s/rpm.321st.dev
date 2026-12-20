@@ -30,6 +30,16 @@ def verify_metadata(xml, home, signer, primary):
         "--keyring", str(Path(home) / "public.gpg"), "--status-fd", "1",
         "--verify", str(xml) + ".asc", xml,
     ], text=True)
+    records = [line.split()[1:] for line in status.splitlines()
+               if line.startswith("[GNUPG:] ")]
+    # VALIDSIG confirms the signature math, not the current validity of the key.
+    # Do not reject KEYEXPIRED alone: GPG also emits it for unused old subkeys.
+    rejected = {"EXPKEYSIG", "REVKEYSIG", "EXPSIG", "BADSIG", "ERRSIG",
+                "KEYREVOKED", "NO_PUBKEY", "NODATA", "FAILURE", "ERROR"}
+    failures = sorted({record[0] for record in records if record and record[0] in rejected})
+    require(not failures, f"Unacceptable signature for {xml}: {', '.join(failures)}")
+    require(sum(record[0] == "GOODSIG" for record in records if record) == 1,
+            f"Missing or ambiguous good signature for {xml}")
     valid = [line.split() for line in status.splitlines() if line.startswith("[GNUPG:] VALIDSIG ")]
     require(len(valid) == 1 and valid[0][2] == signer and valid[0][-1] == primary,
             f"Unexpected signer for {xml}")
