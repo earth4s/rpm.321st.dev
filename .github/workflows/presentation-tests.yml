@@ -1,0 +1,42 @@
+name: GPG presentation checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-and-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: earth4s/KavitaRPM
+          ref: rpm-builds
+          path: rpm-metadata
+          persist-credentials: false
+      - name: Build site with existing signature and certificate validation
+        run: bash .github/scripts/build.sh
+      - name: Install browser test dependencies
+        run: npm install --no-save --package-lock=false playwright@1.62.1
+      - name: Verify desktop, mobile and clipboard behavior
+        env:
+          SCREENSHOT_DIR: test-results/gpg-key
+        run: |
+          export CHROMIUM_EXECUTABLE_PATH="$(command -v google-chrome || command -v chromium)"
+          node .github/scripts/test_key_layout.cjs
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: gpg-key-layouts
+          path: test-results/gpg-key
+          if-no-files-found: ignore
+          retention-days: 7

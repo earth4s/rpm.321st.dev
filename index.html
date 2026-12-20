@@ -15,7 +15,7 @@
     <div class="wrap bar">
       <a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34">321st RPM Repository</a>
       <nav aria-label="Main navigation">
-        <a href="/" aria-current="page">Install</a> <a href="/packages/">Packages</a> <a href="/kavita/keys/">Signing keys</a>
+        <a href="/" aria-current="page">Install</a> <a href="/packages/">Packages</a> <a href="/kavita/keys/">Signing key</a>
         <a href="https://github.com/earth4s/KavitaRPM">GitHub</a>
       </nav>
     </div>
@@ -34,10 +34,10 @@
         <p>Give the <code>kavita</code> service account read access to your library. Back up <code>/var/lib/kavita/config</code> before upgrading.</p>
       </div>
       <aside aria-label="Package information">
-        <h2>Signing key</h2>
-        <p>DNF checks the repository metadata and each RPM. Compare the full fingerprint with a trusted, independent source.</p>
+        <h2>GPG signing key</h2>
+        <p>All RPM packages and repository metadata are digitally signed. DNF automatically retrieves the public GPG key. Verify the fingerprint below when prompted to import the key.</p>
         <!-- fingerprints -->
-        <a href="/kavita/keys/">Inspect the public key →</a>
+        <a href="/kavita/keys/">Public GPG certificate →</a>
         <h2>Manual downloads</h2>
         <p>Find the signed RPMs, repository files and release details for each architecture.</p>
         <a href="/packages/">Browse packages →</a>

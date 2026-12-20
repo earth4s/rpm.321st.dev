@@ -19,7 +19,7 @@ function setup(clipboard) {
     navigator, setTimeout() {},
     window: { getSelection: () => ({ selectAllChildren() { selections++; } }) },
     document: {
-      querySelectorAll: () => [pre],
+      querySelectorAll: selector => selector === 'pre' ? [pre] : [],
       createElement(tag) {
         const element = { tag, listeners: {}, setAttribute() {}, append() {},
           addEventListener(event, fn) { this.listeners[event] = fn; } };
@@ -47,3 +47,41 @@ test('clipboard failure selects text for manual copying', async () => {
 test('unsupported clipboard leaves commands readable', () => {
   assert.equal(setup('missing').elements.length, 0);
 });
+
+function fingerprintSetup(clipboard) {
+  const value = 'A'.repeat(40);
+  const fingerprint = { textContent: value };
+  const status = { textContent: '' };
+  const copied = [];
+  let selected;
+  const button = { dataset: { copyFingerprint: 'fingerprint', copyStatus: 'status' },
+    textContent: 'Copy', listeners: {},
+    addEventListener(event, fn) { this.listeners[event] = fn; } };
+  const navigator = clipboard === 'missing' ? {} : { clipboard: { async writeText(text) {
+    if (clipboard === 'fail') throw new Error('clipboard denied');
+    copied.push(text);
+  } } };
+  vm.runInNewContext(source, { navigator, setTimeout() {},
+    document: {
+      querySelectorAll: selector => selector === '[data-copy-fingerprint]' ? [button] : [],
+      getElementById: id => id === 'fingerprint' ? fingerprint : status
+    },
+    window: { getSelection: () => ({ selectAllChildren(target) { selected = target; } }) }
+  });
+  return { value, button, status, copied, fingerprint, selected: () => selected };
+}
+test('fingerprint copy contains only the continuous primary fingerprint', async () => {
+  const state = fingerprintSetup('ok');
+  await state.button.listeners.click();
+  assert.deepEqual(state.copied, [state.value]);
+  assert.equal(state.button.textContent, 'Copied');
+  assert.equal(state.status.textContent, 'Fingerprint copied.');
+});
+for (const mode of ['fail', 'missing']) {
+  test(`fingerprint copy offers manual selection when clipboard is ${mode}`, async () => {
+    const state = fingerprintSetup(mode);
+    await state.button.listeners.click();
+    assert.equal(state.selected(), state.fingerprint);
+    assert.equal(state.status.textContent, 'Select the fingerprint and copy it.');
+  });
+}

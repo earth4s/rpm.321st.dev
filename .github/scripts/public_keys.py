@@ -5,6 +5,7 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
+from key_presentation import fingerprint_card
 
 root = Path("_site/kavita/keys")
 page = root / "index.html"
@@ -54,18 +55,13 @@ def render():
         ids = public_cert(active)
         check(ids[0] == marker(primary) and marker(signer) in ids[1:],
               "Active public certificate does not match both fingerprints")
-        links = ('<dl class="keys">'
-                 '<dt><a href="FINGERPRINT">Primary key</a></dt>'
-                 f'<dd><code>{ids[0]}</code></dd>'
-                 '<dt><a href="SIGNING-FINGERPRINT">Signing subkey</a></dt>'
-                 f'<dd><code>{marker(signer)}</code></dd></dl>'
-                 '<a class="action" href="RPM-GPG-KEY-321st" download>Download public key ↓</a>')
+        links = (fingerprint_card(ids[0], "kavita-gpg-fingerprint") +
+                 '<a class="action" href="RPM-GPG-KEY-321st" download>Download public GPG certificate ↓</a>')
     else:
         links = '<p>No certificate is available.</p>'
     check(html.count("<!-- certificate -->") == 1, "Missing certificate placeholder")
     html = html.replace("<!-- certificate -->", links)
     for directory, label in zip(folders, ("upcoming", "archived")):
-        links = []
         for path in sorted(directory.iterdir()):
             if path.name == ".gitkeep" and path.stat().st_size == 0:
                 continue
@@ -75,10 +71,6 @@ def render():
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             expected = f"{ids[0]}-{digest}.asc" if label == "archived" else f"{ids[0]}.asc"
             check(path.name == expected, f"Certificate filename mismatch in {path}")
-            links.append(f'<li><a href="{path.relative_to(root)}">{ids[0]}</a> '
-                         f'(SHA-256 <code>{digest}</code>)</li>')
-        if links:
-            html = html.replace(f"<p>No {label} certificates.</p>", "<ul>" + "".join(links) + "</ul>")
     page.write_text(html)
 
 
