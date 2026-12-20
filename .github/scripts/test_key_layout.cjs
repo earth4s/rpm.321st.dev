@@ -72,6 +72,31 @@ const os = require('node:os');
           assert.deepEqual(errors, []);
           console.log(`${pathname} ${width}px ${colorScheme}: one primary fingerprint, contained layout, copy passed`);
         }
+        for (const pathname of ['/wiki/', '/wiki/kavita/', '/packages/']) {
+          await page.goto('http://localhost' + pathname);
+          assert(await page.getByRole('heading', { level: 1 }).isVisible());
+          const geometry = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
+          assert(geometry.scroll <= geometry.width + 1, `${pathname}: ${JSON.stringify(geometry)}`);
+          const links = await page.locator('a[href]').evaluateAll(elements => elements.map(a => a.getAttribute('href')));
+          for (const href of links.filter(href => href.startsWith('/') || href.startsWith('#'))) {
+            const target = new URL(href, 'http://localhost' + pathname);
+            let filename = path.join(root, target.pathname);
+            if (target.pathname.endsWith('/')) filename = path.join(filename, 'index.html');
+            assert(fs.existsSync(filename), `Missing internal link: ${pathname} -> ${href}`);
+            if (target.hash) {
+              assert(fs.readFileSync(filename, 'utf8').includes(`id="${target.hash.slice(1)}"`), `Missing anchor: ${href}`);
+            }
+          }
+          if (pathname === '/wiki/kavita/') {
+            assert(await page.getByRole('navigation', { name: 'On this page' }).isVisible());
+            assert((await page.locator('pre').first().innerText()).includes('curl -fsSLo kavita-stable.repo'));
+          }
+          if ([1440, 390].includes(width)) {
+            await page.screenshot({ path: path.join(screenshots, `${pathname === '/wiki/kavita/' ? 'kavita-guide' : pathname === '/wiki/' ? 'wiki' : 'packages'}-${width}-${colorScheme}.png`), fullPage: true });
+          }
+          assert.deepEqual(errors, []);
+          console.log(`${pathname} ${width}px ${colorScheme}: headings, internal links, contained layout passed`);
+        }
         await context.close();
       }
     }

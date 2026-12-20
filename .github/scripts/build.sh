@@ -4,7 +4,7 @@ set -euo pipefail
 # Always start with an empty destination so removed packages cannot linger.
 mkdir _site
 mkdir _site/kavita
-cp -a .nojekyll 404.html CNAME assets favicon.svg index.html packages robots.txt sitemap.xml _site/
+cp -a .nojekyll 404.html CNAME assets favicon.svg index.html packages wiki robots.txt sitemap.xml _site/
 cp -a kavita/keys _site/kavita/
 for path in stable kavita-stable.repo; do
   if [ -e "rpm-metadata/$path" ]; then

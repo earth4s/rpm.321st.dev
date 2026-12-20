@@ -174,14 +174,14 @@ def render():
               <code>{version}</code>
               <p>Built <time datetime="{date}">{date:%b %d, %Y}</time> UTC</p>
               <table aria-label="{channel.title()} downloads"><tbody>{downloads}</tbody></table>
-              <div class="links"><a href="/#{channel}">Install with DNF →</a>
+              <div class="links"><a href="/wiki/kavita/#{channel}">Install with DNF →</a>
                 <a href="/kavita/{repo}" download>Download .repo ↓</a>
                 <a href="{releases}/tag/{tag}">GitHub release</a></div>
             </section>""")
     require(panels, "No published packages found")
     for path, elements in [
-        ("index.html", {"installation": "\n".join(panels),
-                        "fingerprints": fingerprint_card(primary, "kavita-gpg-fingerprint")}),
+        ("index.html", {"fingerprints": fingerprint_card(primary, "kavita-gpg-fingerprint")}),
+        ("wiki/kavita/index.html", {"installation": "\n".join(panels)}),
         ("packages/index.html", {"releases": '<div class="listings">' + "".join(listings) + "</div>"})
     ]:
         page = site / path
