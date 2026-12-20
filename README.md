@@ -12,7 +12,7 @@ their architecture, and view public signing-key information.
 | --- | --- |
 | [Home](https://rpm.321st.dev/) | Introduces the repository and provides package installation guidance. |
 | [Packages](https://rpm.321st.dev/packages/) | Lists available packages and downloads for supported architectures. |
-| [Signing keys](https://rpm.321st.dev/kavita/keys/) | Displays Kavita's public signing-key fingerprints and certificate downloads. |
+| [Signing key](https://rpm.321st.dev/kavita/keys/) | Displays Kavita's GPG key fingerprint and public certificate download. |
 
 ## Layout
 
