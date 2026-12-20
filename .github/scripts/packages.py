@@ -105,29 +105,43 @@ def package(channel, arch, tag, home, primary):
     return evr, built.date(), f'<a href="{base}{rpm}" aria-label="Download RPM: {channel} {arch}">Download RPM ↓</a> <small>{size:.1f} MiB</small>'
 
 
+def nightly_repository_setup():
+    """Make the explicitly selected nightly channel persistent on this machine."""
+    return (f"curl -fsSLo kavita-stable.repo {url}/kavita-stable.repo &&\n"
+            f"curl -fsSLo kavita-nightly.repo {url}/kavita-nightly.repo &&\n"
+            "sed -i 's/^enabled=1$/enabled=0/' kavita-stable.repo &&\n"
+            "sed -i 's/^enabled=0$/enabled=1/' kavita-nightly.repo &&\n"
+            "sudo install -m 0644 kavita-stable.repo kavita-nightly.repo /etc/yum.repos.d/")
+
+
 def instructions(channel, version):
     if channel == "stable":
         note = "Recommended for regular use. The stable repository is enabled by default."
         install = "sudo dnf --refresh install kavita"
     else:
-        note = ("Experimental builds from develop. This enables nightly for one transaction. "
+        note = ("Experimental builds from develop. These commands enable nightly and disable "
+                "stable persistently on this machine, including for later ordinary DNF upgrades. "
+                "They replace the local 321st stable and nightly repository files. "
                 "Do not downgrade a database that a newer build has migrated.")
-        install = f"sudo dnf --refresh --disablerepo=kavita-stable --enablerepo=kavita-nightly install \\\n  kavita-{version}"
+        install = f"sudo dnf --refresh --disablerepo='kavita-stable*' --enablerepo=kavita-nightly install \\\n  kavita-{version}"
     repo = f"kavita-{channel}.repo"
     commands = (f"curl -fsSLO {url}/{repo} &&\n"
                 f"sudo install -m 0644 {repo} /etc/yum.repos.d/ &&\n{install}")
     updates = ""
     if channel == "nightly":
+        commands = nightly_repository_setup() + " &&\n" + install
         upgrade = ('sudo systemctl stop kavita.service &&\n'
                    'sudo install -d -m 0700 /var/backups/kavita &&\n'
                    'sudo tar -C /var/lib/kavita -czf '
                    '"/var/backups/kavita/config-$(date -u +%Y%m%dT%H%M%SZ).tar.gz" config &&\n'
-                   'sudo dnf --refresh --disablerepo=kavita-stable '
+                   "sudo dnf --refresh --disablerepo='kavita-stable*' "
                    '--enablerepo=kavita-nightly upgrade kavita &&\n'
                    'sudo systemctl start kavita.service')
+        upgrade = nightly_repository_setup() + " &&\n" + upgrade
         updates = (f'<h4>Update an installed nightly build</h4>'
-                   '<p>Ordinary DNF upgrades do not enable nightly. Stop Kavita, back up its '
-                   'configuration and database, then update using only the nightly channel. '
+                   '<p>For an existing nightly installation, first save the nightly channel choice '
+                   'locally. Then stop Kavita, back up its configuration and database, and update '
+                   'using only the nightly channel. Later ordinary DNF upgrades will also use nightly. '
                    'Keep backups private and do not restore a newer database into an older build.</p>'
                    f'<pre><code>{escape(upgrade)}</code></pre>'
                    '<p>If a step fails, Kavita remains stopped. Resolve the error before restarting.</p>')

@@ -4,8 +4,11 @@
 
 The site provides DNF setup commands for stable and nightly Kavita builds,
 direct downloads for x86_64 and ARM64, and the active signing fingerprints.
-Stable is enabled by default. Nightly is opt-in and its installation command
-selects the published nightly version explicitly.
+The published configuration enables stable by default. Nightly is opt-in: its
+installation commands enable nightly and disable stable persistently in the local
+repository files, and select the published nightly version explicitly. Ordinary
+DNF upgrades then stay on nightly. Re-enabling stable later is a deliberate channel
+change that requires a compatible database or backup restore.
 
 ## Publishing
 
@@ -27,9 +30,13 @@ Each channel directory must have its matching repository configuration. The rele
 signing fingerprint must match the advertised `SIGNING-FINGERPRINT`; update both channels
 to the advertised signer during a rotation before publishing the site.
 
-Nightly remains disabled by default. The installation page includes separate nightly
-upgrade commands that stop the service, create a private configuration/database backup,
-disable stable for the transaction, update Kavita and restart it only after success.
+The downloaded nightly configuration remains disabled by default. The installation
+page's nightly install and upgrade commands save the local channel choice before
+running DNF. They replace the local `kavita-stable.repo` and `kavita-nightly.repo`
+files with stable disabled and nightly enabled. Upgrade commands stop the service,
+create a private configuration/database backup, update Kavita and restart it only
+after success. Both commands also use a quoted stable-repository glob, which is
+safe when the exact stable repository ID is absent.
 
 Run the regression checks with Python 3, GnuPG, Bash and Node.js:
 
