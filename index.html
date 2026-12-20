@@ -1,32 +1,56 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>321st RPM Repository</title>
-  <meta name="description" content="321st RPM package repository">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/css/main.css">
-  <script src="assets/js/main.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install Kavita with DNF | 321st RPM Repository</title>
+  <meta name="description" content="Install signed stable and nightly Kavita RPMs on x86_64 and ARM64 with DNF.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/main.css">
+  <script src="/assets/js/main.js" defer></script>
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
   <header>
-    <h1>321st RPM Repository</h1>
-    <p>RPM packages hosted with GitHub Pages.</p>
-    <nav aria-label="Main navigation">
-      <a href="./">Home</a>
-      <a href="packages/">Packages</a>
-      <a href="https://github.com/earth4s/rpm.321st.dev">Source on GitHub</a>
-    </nav>
+    <div class="wrap bar">
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34">321st RPM Repository</a>
+      <nav aria-label="Main navigation">
+        <a href="/" aria-current="page">Install</a> <a href="/packages/">Packages</a> <a href="/kavita/keys/">Signing keys</a>
+        <a href="https://github.com/earth4s/KavitaRPM">GitHub</a>
+      </nav>
+    </div>
   </header>
-  <main>
-    <h2>Available Packages</h2>
-    <p><a href="./packages/">Browse available packages</a>.</p>
-    <h2>Repository URL</h2>
-    <pre><code>https://rpm.321st.dev/</code></pre>
-    <p>Package downloads and installation instructions will appear here as packages are published.</p>
-    <p class="notice">This site is being prepared. DNF/YUM repository metadata is not available yet.</p>
+  <main class="wrap" id="main">
+    <h1>Kavita for Linux</h1>
+    <p class="intro">Unofficial RPMs for the self-hosted reading server on x86_64 and ARM64.</p>
+    <div class="columns">
+      <div>
+        <h2>Install with DNF</h2>
+        <p>For a fresh installation, choose one channel. Check the signing fingerprint before accepting the key.</p>
+        <!-- installation -->
+        <h2>Start Kavita</h2>
+        <pre><code>sudo systemctl enable --now kavita.service</code></pre>
+        <p>Open <a href="http://localhost:5000/">http://localhost:5000</a> on the server to finish setup. For a remote server, use its hostname in place of <code>localhost</code>.</p>
+        <p>Give the <code>kavita</code> service account read access to your library. Back up <code>/var/lib/kavita/config</code> before upgrading or changing channels. Both builds share this directory.</p>
+      </div>
+      <aside aria-label="Package information">
+        <h2>Signing key</h2>
+        <p>DNF checks the repository metadata and each RPM. Compare the full fingerprint with a trusted, independent source.</p>
+        <!-- fingerprints -->
+        <a href="/kavita/keys/">Inspect the public key →</a>
+        <h2>Installation tests</h2>
+        <p>Stable and nightly builds of Kavita 0.9.2.0 passed clean DNF installs on Rocky Linux 9.9 for x86_64 and ARM64.</p>
+        <a href="https://github.com/earth4s/KavitaRPM/actions/runs/50563144059">View the four test results</a>
+        <h2>Manual downloads</h2>
+        <p>Find the signed RPMs, repository files and release details for each architecture.</p>
+        <a href="/packages/">Browse packages →</a>
+      </aside>
+    </div>
   </main>
-  <footer><p>rpm.321st.dev &middot; <span data-year>2026</span></p></footer>
+  <footer class="wrap">
+    <span>rpm.321st.dev</span>
+    <a href="https://github.com/earth4s/rpm.321st.dev">Website source</a>
+    <a href="https://github.com/earth4s/KavitaRPM/issues">Report a packaging issue</a>
+  </footer>
 </body>
 </html>

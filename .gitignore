@@ -9,3 +9,5 @@ Thumbs.db
 # Local dependencies and temporary build output
 node_modules/
 .cache/
+/_site/
+/rpm-metadata/

@@ -1,0 +1,45 @@
+name: Metadata signature tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signature-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Test metadata signatures and site regressions
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      - name: Test release channel navigation
+        run: node --test .github/scripts/test_main.mjs
+      - uses: actions/checkout@v5
+        with:
+          repository: earth4s/KavitaRPM
+          ref: rpm-builds
+          path: rpm-metadata
+          persist-credentials: false
+      - name: Build site against published signed catalogs
+        run: bash .github/scripts/build.sh
+  dnf-channel-selection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install DNF for repository selection checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dnf
+      - name: Verify saved channel choice and absent stable repository
+        run: python3 -m unittest discover -s .github/scripts -p test_site.py -k test_real_dnf -v

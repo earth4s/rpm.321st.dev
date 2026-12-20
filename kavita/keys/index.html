@@ -1,31 +1,53 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kavita signing keys | 321st RPM Repository</title>
-  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/css/main.css">
+  <meta name="description" content="Check the primary and signing subkey fingerprints for the stable and nightly RPM repositories.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/main.css">
+  <script src="/assets/js/main.js" defer></script>
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
   <header>
-    <h1>Kavita signing keys</h1>
-    <nav aria-label="Main navigation">
-      <a href="../../">Home</a>
-      <a href="../../packages/">Packages</a>
-      <a href="https://github.com/earth4s/KavitaRPM#rotate-a-signing-key">Rotation guide</a>
-    </nav>
+    <div class="wrap bar">
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34">321st RPM Repository</a>
+      <nav aria-label="Main navigation">
+        <a href="/">Install</a> <a href="/packages/">Packages</a> <a href="/kavita/keys/" aria-current="page">Signing keys</a>
+        <a href="https://github.com/earth4s/KavitaRPM">GitHub</a>
+      </nav>
+    </div>
   </header>
-  <main>
-    <h2>Current certificate</h2>
-    <p>Confirm the full primary and signing subkey fingerprints through an independent channel before trusting a key. Keep RPM and repository metadata signature checks enabled.</p>
-    <p>No signing certificate has been published yet.</p>
-    <h2>Upcoming certificates</h2>
-    <p>These public certificates are available for review before a scheduled change. DNF does not import them automatically.</p>
-    <p>No upcoming certificates.</p>
-    <h2>Archive</h2>
-    <p>Use these snapshots to check historical packages. Check revocation status separately before relying on an old signature.</p>
-    <p>No archived certificates.</p>
+  <main class="wrap" id="main">
+    <h1>Kavita signing keys</h1>
+    <p class="intro">Stable and nightly use the same public certificate. DNF may ask you to accept the key separately for repository metadata and packages.</p>
+    <div class="columns">
+      <section>
+        <h2>Current certificate</h2>
+        <p>Compare the full fingerprint shown by DNF with the corresponding key below. Confirm it through an independent, trusted source before accepting.</p>
+        <!-- certificate -->
+        <h2>Inspect the public key</h2>
+        <pre><code>curl -fsSLO https://rpm.321st.dev/kavita/keys/RPM-GPG-KEY-321st &amp;&amp;
+gpg --show-keys --with-subkey-fingerprint RPM-GPG-KEY-321st</code></pre>
+        <p>If the fingerprint differs, stop the installation. Keep both <code>gpgcheck</code> and <code>repo_gpgcheck</code> enabled.</p>
+      </section>
+      <aside aria-label="Key rotation">
+        <h2>Upcoming certificates</h2>
+        <p>These certificates are available for review before a key change. DNF does not import them automatically.</p>
+        <p>No upcoming certificates.</p>
+        <h2>Archive</h2>
+        <p>Use archived keys to check historical packages. Check revocation status separately.</p>
+        <p>No archived certificates.</p>
+        <a href="https://github.com/earth4s/KavitaRPM#rotate-a-signing-key">Key rotation guide</a>
+      </aside>
+    </div>
   </main>
+  <footer class="wrap">
+    <span>rpm.321st.dev</span>
+    <a href="https://github.com/earth4s/rpm.321st.dev">Website source</a>
+    <a href="https://github.com/earth4s/KavitaRPM/issues">Report a packaging issue</a>
+  </footer>
 </body>
 </html>
