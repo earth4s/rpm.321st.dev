@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 from datetime import datetime, timezone
 from html import escape
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree as ET
 
 site = Path("_site")
@@ -45,11 +45,41 @@ def verify_metadata(xml, home, signer, primary):
             f"Unexpected signer for {xml}")
 
 
+def validate_catalogs(index):
+    """Check every catalog against the already verified metadata index."""
+    entries = ET.parse(index).findall(f"{repo_ns}data")
+    types = [entry.get("type") for entry in entries]
+    require(entries and all(types) and len(types) == len(set(types))
+            and types.count("primary") == 1, "Missing or ambiguous metadata catalogs")
+    for entry in entries:
+        checksum = entry.find(f"{repo_ns}checksum")
+        location = entry.find(f"{repo_ns}location")
+        require(checksum is not None and location is not None, "Incomplete metadata entry")
+        algorithm = checksum.get("type")
+        require(algorithm in {"sha256", "sha512"}, "Unsupported catalog checksum")
+        digest = checksum.text or ""
+        require(re.fullmatch(f"[0-9a-f]{{{hashlib.new(algorithm).digest_size * 2}}}", digest),
+                "Invalid catalog checksum")
+        href = location.get("href", "")
+        path = PurePosixPath(href)
+        require(len(path.parts) == 2 and path.parts[0] == "repodata"
+                and path.parts[1] not in {".", ".."} and str(path) == href,
+                "Unexpected catalog path")
+        catalog = index.parent / path.parts[1]
+        require(catalog.is_file() and not catalog.is_symlink(), f"Missing or linked catalog: {href}")
+        require(hashlib.new(algorithm, catalog.read_bytes()).hexdigest() == digest,
+                f"Catalog checksum mismatch: {href}")
+    return entries[types.index("primary")]
+
+
 def package(channel, arch, tag, home, primary):
     directory = root / channel / arch / "repodata"
     index = directory / "repomd.xml"
+    require(all(not path.is_symlink() for path in
+                (root / channel, root / channel / arch, directory, index)),
+            "Linked metadata paths are forbidden")
     verify_metadata(index, home, tag.rsplit("-key-", 1)[1], primary)
-    entry = ET.parse(index).find(f"{repo_ns}data[@type='primary']")
+    entry = validate_catalogs(index)
     checksum = entry.find(f"{repo_ns}checksum")
     digest = checksum.text
     require(checksum.get("type") == "sha256" and re.fullmatch("[0-9a-f]{64}", digest),
@@ -72,7 +102,7 @@ def package(channel, arch, tag, home, primary):
             and location.get("href") == rpm, "Release and catalog disagree")
     size = int(pkg.find(f"{common}size").attrib["package"]) / (1024 ** 2)
     built = datetime.fromtimestamp(int(pkg.find(f"{common}time").attrib["build"]), timezone.utc)
-    return evr, built.date(), f'<a href="{base}{rpm}" aria-label="Download {channel} {arch} RPM">Download RPM ↓</a> <small>{size:.1f} MiB</small>'
+    return evr, built.date(), f'<a href="{base}{rpm}" aria-label="Download RPM: {channel} {arch}">Download RPM ↓</a> <small>{size:.1f} MiB</small>'
 
 
 def instructions(channel, version):
@@ -82,16 +112,50 @@ def instructions(channel, version):
     else:
         note = ("Experimental builds from develop. This enables nightly for one transaction. "
                 "Do not downgrade a database that a newer build has migrated.")
-        install = f"sudo dnf --refresh --enablerepo=kavita-nightly install \\\n  kavita-{version}"
+        install = f"sudo dnf --refresh --disablerepo=kavita-stable --enablerepo=kavita-nightly install \\\n  kavita-{version}"
     repo = f"kavita-{channel}.repo"
     commands = (f"curl -fsSLO {url}/{repo} &&\n"
                 f"sudo install -m 0644 {repo} /etc/yum.repos.d/ &&\n{install}")
+    updates = ""
+    if channel == "nightly":
+        upgrade = ('sudo systemctl stop kavita.service &&\n'
+                   'sudo install -d -m 0700 /var/backups/kavita &&\n'
+                   'sudo tar -C /var/lib/kavita -czf '
+                   '"/var/backups/kavita/config-$(date -u +%Y%m%dT%H%M%SZ).tar.gz" config &&\n'
+                   'sudo dnf --refresh --disablerepo=kavita-stable '
+                   '--enablerepo=kavita-nightly upgrade kavita &&\n'
+                   'sudo systemctl start kavita.service')
+        updates = (f'<h4>Update an installed nightly build</h4>'
+                   '<p>Ordinary DNF upgrades do not enable nightly. Stop Kavita, back up its '
+                   'configuration and database, then update using only the nightly channel. '
+                   'Keep backups private and do not restore a newer database into an older build.</p>'
+                   f'<pre><code>{escape(upgrade)}</code></pre>'
+                   '<p>If a step fails, Kavita remains stopped. Resolve the error before restarting.</p>')
     return f"""<section id="{channel}" class="build">
       <h3>{channel.title()}</h3>
       <div class="version"><code>{version}</code> <a href="/kavita/{repo}" download>Download .repo ↓</a></div>
       <p>{note}</p>
       <pre><code>{escape(commands)}</code></pre>
+      {updates}
     </section>"""
+
+
+def channel_tag(channel, signer):
+    directory = root / channel
+    repo = root / f"kavita-{channel}.repo"
+    present = directory.exists() or directory.is_symlink()
+    repo_present = repo.exists() or repo.is_symlink()
+    require(present == repo_present, f"Channel directory and .repo file must both exist: {channel}")
+    if not present:
+        return None
+    require(directory.is_dir() and not directory.is_symlink()
+            and repo.is_file() and not repo.is_symlink(), f"Invalid channel paths: {channel}")
+    tag = (directory / "latest-release").read_text().strip()
+    require(re.fullmatch(fr"rpm-{channel}-[A-Za-z0-9.-]+-key-[A-F0-9]{{40}}", tag),
+            "Unexpected release tag")
+    require(tag.rsplit("-key-", 1)[1] == signer,
+            f"Metadata signer does not match advertised signing fingerprint: {channel}")
+    return tag
 
 
 def render():
@@ -102,11 +166,9 @@ def render():
         subprocess.run(["gpg", "--homedir", home, "--batch", "--dearmor",
                         "-o", str(Path(home) / "public.gpg"), keys / "RPM-GPG-KEY-321st"], check=True)
         for channel in ("stable", "nightly"):
-            if not (root / channel).exists():
+            tag = channel_tag(channel, signer)
+            if tag is None:
                 continue
-            tag = (root / channel / "latest-release").read_text().strip()
-            require(re.fullmatch(fr"rpm-{channel}-[A-Za-z0-9.-]+-key-[A-F0-9]{{40}}", tag),
-                    "Unexpected release tag")
             repo = f"kavita-{channel}.repo"
             config = (root / repo).read_text().splitlines()
             expected = {f"name=321st Kavita {channel}", f"baseurl={url}/{channel}/$basearch/",

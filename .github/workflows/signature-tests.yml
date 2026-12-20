@@ -18,5 +18,15 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Test metadata signature acceptance, including expired signing subkeys
-        run: python3 .github/scripts/test_packages.py -v
+      - name: Test metadata signatures and site regressions
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      - name: Test release channel navigation
+        run: node --test .github/scripts/test_main.mjs
+      - uses: actions/checkout@v5
+        with:
+          repository: earth4s/KavitaRPM
+          ref: rpm-builds
+          path: rpm-metadata
+          persist-credentials: false
+      - name: Build site against published signed catalogs
+        run: bash .github/scripts/build.sh

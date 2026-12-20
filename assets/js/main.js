@@ -17,8 +17,10 @@ if (builds.length > 1) {
     options.append(button);
     return button;
   });
+  let selected = builds[0];
   function selectChannel() {
-    const active = builds.find(b => "#" + b.id === location.hash) || builds[0];
+    const active = builds.find(b => "#" + b.id === location.hash) || selected;
+    selected = active;
     builds.forEach((build, i) => {
       build.hidden = build !== active;
       buttons[i].setAttribute("aria-pressed", String(build === active));

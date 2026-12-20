@@ -22,6 +22,22 @@ in `rpm-metadata/`. The RPM binaries stay on [GitHub Releases](https://github.co
 
 The workflow stops before upload if validation fails. The installation test link on the homepage records a specific test run. Update it only when a newer run verifies both channels on both architectures.
 
+All catalogs referenced by the signed metadata index must exist and match their checksums.
+Each channel directory must have its matching repository configuration. The release tag's
+signing fingerprint must match the advertised `SIGNING-FINGERPRINT`; update both channels
+to the advertised signer during a rotation before publishing the site.
+
+Nightly remains disabled by default. The installation page includes separate nightly
+upgrade commands that stop the service, create a private configuration/database backup,
+disable stable for the transaction, update Kavita and restart it only after success.
+
+Run the regression checks with Python 3, GnuPG, Bash and Node.js:
+
+```bash
+python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+node --test .github/scripts/test_main.mjs
+```
+
 ## Local preview
 
 From a clean checkout with Bash, Git, Python 3 and GnuPG installed, run the same build as Pages.
