@@ -72,22 +72,7 @@ button { cursor: pointer; font: 600 .9rem/1.45 system-ui, sans-serif; border: 0;
   border-radius: 5px;
 }
 .terminal button:hover { background: #35557b; }
-.channels {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  margin: 10px 0 14px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  border-radius: 10px;
-}
-.channels button { padding: 8px 27px; color: var(--body); background: none; border-radius: 6px; }
-.channels button:hover { background: var(--tint); }
-.channels [aria-pressed="true"], .channels [aria-pressed="true"]:hover, .action {
-  background: #005eb8;
-  color: white;
-}
-.has-switch .build h3 { display: none; }
+.action { background: #005eb8; color: white; }
 .build { scroll-margin-top: 5rem; }
 .build h3 { margin: 24px 0 10px; }
 .version { font-size: .92rem; }

@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - name: Test metadata signatures and site regressions
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
-      - name: Test release channel navigation
+      - name: Test command copying
         run: node --test .github/scripts/test_main.mjs
       - uses: actions/checkout@v5
         with:
@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
       - name: Build site against published signed catalogs
         run: bash .github/scripts/build.sh
-  dnf-channel-selection:
+  dnf-repository-setup:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -41,5 +41,5 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y dnf
-      - name: Verify saved channel choice and absent stable repository
+      - name: Verify stable repository setup
         run: python3 -m unittest discover -s .github/scripts -p test_site.py -k test_real_dnf -v

@@ -105,60 +105,21 @@ def package(channel, arch, tag, home, primary):
     return evr, built.date(), f'<a href="{base}{rpm}" aria-label="Download RPM: {channel} {arch}">Download RPM ↓</a> <small>{size:.1f} MiB</small>'
 
 
-def repository_setup(channel):
-    """Enable the selected channel and disable the other without downloading it."""
-    require(channel in {"stable", "nightly"}, "Unknown release channel")
-    other = "nightly" if channel == "stable" else "stable"
-    disabled = (f"[kavita-{other}]\nname=321st Kavita {other}\n"
-                f"baseurl={url}/{other}/$basearch/\nenabled=0\n"
-                f"gpgcheck=1\nrepo_gpgcheck=1\nsslverify=1\n"
-                f"gpgkey={url}/keys/RPM-GPG-KEY-321st\n")
-    return (f"curl -fsSLo kavita-{channel}.repo {url}/kavita-{channel}.repo &&\n"
-            f"sed -i 's/^enabled=[01]$/enabled=1/' kavita-{channel}.repo &&\n"
-            f"cat > kavita-{other}.repo <<'KAVITA_DISABLED_REPOSITORY' &&\n"
-            f"{disabled}KAVITA_DISABLED_REPOSITORY\n"
-            "sudo install -m 0644 kavita-stable.repo kavita-nightly.repo /etc/yum.repos.d/")
+def repository_setup():
+    """Install the public stable repository configuration."""
+    return (f"curl -fsSLo kavita-stable.repo {url}/kavita-stable.repo &&\n"
+            "sudo install -m 0644 kavita-stable.repo /etc/yum.repos.d/")
 
 
-def instructions(channel, version):
-    if channel == "stable":
-        note = ("Recommended for regular use. These commands enable stable and disable nightly "
-                "persistently on this machine, replacing both local 321st repository files. "
-                "For an existing nightly database, use a compatible backup or a new configuration; "
-                "do not reopen a newer database with an older build.")
-        install = ("sudo dnf --refresh --disablerepo='kavita-nightly*' "
-                   "--enablerepo=kavita-stable install kavita")
-    else:
-        note = ("Experimental builds from develop. These commands enable nightly and disable "
-                "stable persistently on this machine, including for later ordinary DNF upgrades. "
-                "They replace the local 321st stable and nightly repository files. "
-                "Do not downgrade a database that a newer build has migrated.")
-        install = f"sudo dnf --refresh --disablerepo='kavita-stable*' --enablerepo=kavita-nightly install \\\n  kavita-{version}"
-    repo = f"kavita-{channel}.repo"
-    commands = repository_setup(channel) + " &&\n" + install
-    updates = ""
-    if channel == "nightly":
-        upgrade = ('sudo systemctl stop kavita.service &&\n'
-                   'sudo install -d -m 0700 /var/backups/kavita &&\n'
-                   'sudo tar -C /var/lib/kavita -czf '
-                   '"/var/backups/kavita/config-$(date -u +%Y%m%dT%H%M%SZ).tar.gz" config &&\n'
-                   "sudo dnf --refresh --disablerepo='kavita-stable*' "
-                   '--enablerepo=kavita-nightly upgrade kavita &&\n'
-                   'sudo systemctl start kavita.service')
-        upgrade = repository_setup(channel) + " &&\n" + upgrade
-        updates = (f'<h4>Update an installed nightly build</h4>'
-                   '<p>For an existing nightly installation, first save the nightly channel choice '
-                   'locally. Then stop Kavita, back up its configuration and database, and update '
-                   'using only the nightly channel. Later ordinary DNF upgrades will also use nightly. '
-                   'Keep backups private and do not restore a newer database into an older build.</p>'
-                   f'<pre><code>{escape(upgrade)}</code></pre>'
-                   '<p>If a step fails, Kavita remains stopped. Resolve the error before restarting.</p>')
-    return f"""<section id="{channel}" class="build">
-      <h3>{channel.title()}</h3>
-      <div class="version"><code>{version}</code> <a href="/kavita/{repo}" download>Download .repo ↓</a></div>
-      <p>{note}</p>
+def instructions(version):
+    commands = (repository_setup() + " &&\n"
+                "sudo dnf --refresh --disablerepo='kavita-*' "
+                "--enablerepo=kavita-stable install kavita")
+    return f"""<section id="stable" class="build">
+      <h3>Stable</h3>
+      <div class="version"><code>{version}</code> <a href="/kavita/kavita-stable.repo" download>Download .repo ↓</a></div>
+      <p>For a fresh installation. Back up your configuration and check database compatibility before changing package sources.</p>
       <pre><code>{escape(commands)}</code></pre>
-      {updates}
     </section>"""
 
 
@@ -187,7 +148,7 @@ def render():
         signer = (keys / "SIGNING-FINGERPRINT").read_text().strip()
         subprocess.run(["gpg", "--homedir", home, "--batch", "--dearmor",
                         "-o", str(Path(home) / "public.gpg"), keys / "RPM-GPG-KEY-321st"], check=True)
-        for channel in ("stable", "nightly"):
+        for channel in ("stable",):
             tag = channel_tag(channel, signer)
             if tag is None:
                 continue
@@ -195,7 +156,7 @@ def render():
             config = (root / repo).read_text().splitlines()
             expected = {f"name=321st Kavita {channel}", f"baseurl={url}/{channel}/$basearch/",
                         "gpgcheck=1", "repo_gpgcheck=1", "sslverify=1",
-                        f"gpgkey={url}/keys/RPM-GPG-KEY-321st", f"enabled={int(channel == 'stable')}"}
+                        f"gpgkey={url}/keys/RPM-GPG-KEY-321st", "enabled=1"}
             require(len(config) == len(expected) + 1 and config[0] == f"[kavita-{channel}]"
                     and set(config[1:]) == expected, "Unexpected repository configuration")
             builds = {arch: package(channel, arch, tag, home, primary) for arch in architectures}
@@ -203,10 +164,10 @@ def render():
             require(len(versions) == 1, f"Version mismatch for {channel}")
             version = versions.pop()
             date = max(item[1] for item in builds.values())
-            panels.append(instructions(channel, version))
+            panels.append(instructions(version))
             downloads = "".join(f"<tr><th scope='row'>{label}</th><td>{builds[arch][2]}</td></tr>"
                                 for arch, label in architectures.items())
-            label = "Enabled by default" if channel == "stable" else "Opt-in"
+            label = "Stable release"
             listings.append(f"""<section id="{channel}" class="release">
               <div class="version"><h2>{channel.title()}</h2><span>{label}</span></div>
               <code>{version}</code>
