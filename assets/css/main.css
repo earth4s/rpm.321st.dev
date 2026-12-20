@@ -81,8 +81,15 @@ button { cursor: pointer; font: 600 .9rem/1.45 system-ui, sans-serif; border: 0;
 .keys { background: var(--tint); border-radius: 8px; padding: 14px 16px; }
 aside .keys { width: fit-content; max-width: 100%; padding-right: 26px; }
 aside dt { font-size: .85rem; font-weight: 600; }
-aside dd code { max-width: 20.1ch; }
 dd code { display: block; font-size: .92rem; line-height: 1.7; margin-top: 5px; }
+.keys dd { min-width: 0; }
+.keys dd code {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  overflow-x: auto;
+}
 dd { margin: 0; }
 dt:not(:first-child) { margin-top: 1rem; }
 .action { display: inline-block; padding: 10px 17px; border-radius: 7px; }
@@ -118,9 +125,6 @@ footer a, footer span { color: var(--quiet); }
   .links, table { font-size: .84rem; }
   small { display: block; }
   footer span { width: 100%; }
-}
-@media (max-width: 440px) {
-  dd code { max-width: 20.1ch; }
 }
 @media (prefers-color-scheme: dark) {
   :root {
