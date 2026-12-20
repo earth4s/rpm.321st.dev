@@ -31,9 +31,14 @@ signing fingerprint must match the advertised `SIGNING-FINGERPRINT`; update both
 to the advertised signer during a rotation before publishing the site.
 
 The downloaded nightly configuration remains disabled by default. The installation
-page's nightly install and upgrade commands save the local channel choice before
-running DNF. They replace the local `kavita-stable.repo` and `kavita-nightly.repo`
-files with stable disabled and nightly enabled. Upgrade commands stop the service,
+page's commands save the selected channel before running DNF, downloading only that
+channel's published file. They generate a disabled configuration for the other channel
+locally, so stable-only and nightly-only publication both work. The commands replace
+the local `kavita-stable.repo` and `kavita-nightly.repo` files, enable only the selected
+channel persistently, and exclude the other channel during the install transaction.
+Selecting stable therefore disables an old nightly repository too. Do not reuse a
+newer nightly database with an older stable build; restore a compatible backup or
+use a fresh configuration. Nightly upgrade commands stop the service,
 create a private configuration/database backup, update Kavita and restart it only
 after success. Both commands also use a quoted stable-repository glob, which is
 safe when the exact stable repository ID is absent.
