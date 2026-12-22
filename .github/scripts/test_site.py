@@ -143,6 +143,45 @@ class SiteTests(unittest.TestCase):
                     self.assertEqual(result[0], "1.2.3-" + release)
                     verify.assert_called_once_with(self.index, "unused", SIGNER, SIGNER)
 
+    def test_public_labels_show_upstream_version_without_changing_downloads(self):
+        for tag, release in (("v1.2.3", "1"), ("v1.2.3-2", "2")):
+            with self.subTest(tag=tag):
+                shutil.rmtree(self.root / "stable", ignore_errors=True)
+                for arch in packages.architectures:
+                    self.catalogs(arch=arch, tag=tag, release=release)
+                (self.root / "stable" / "latest-release").write_text(tag)
+                (self.root / "kavita-stable.repo").write_text(
+                    "[kavita-stable]\nname=321st Kavita stable\n"
+                    f"baseurl={packages.url}/stable/$basearch/\n"
+                    "gpgcheck=1\nrepo_gpgcheck=1\nsslverify=1\n"
+                    f"gpgkey={packages.url}/keys/RPM-GPG-KEY-321st\nenabled=1\n")
+                keys = self.root / "keys"
+                keys.mkdir(exist_ok=True)
+                (keys / "FINGERPRINT").write_text(SIGNER)
+                (keys / "SIGNING-FINGERPRINT").write_text(SIGNER)
+                (keys / "RPM-GPG-KEY-321st").write_text("test key")
+                site = self.root / "site"
+                for name, marker in (("index.html", "fingerprints"),
+                                     ("wiki/kavita/index.html", "installation"),
+                                     ("packages/index.html", "releases")):
+                    file = site / name
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_text(f"<!-- {marker} -->")
+                before = {p: p.read_bytes() for p in (self.root / "stable").rglob("*") if p.is_file()}
+                with patch.object(packages, "site", site), patch.object(packages, "keys", keys), \
+                        patch.object(packages.subprocess, "run"), patch.object(packages, "verify_metadata") as verify:
+                    packages.render()
+                    self.assertEqual(verify.call_count, len(packages.architectures))
+                for name in ("wiki/kavita/index.html", "packages/index.html"):
+                    page = (site / name).read_text()
+                    self.assertIn("<code>1.2.3</code>", page)
+                    self.assertNotIn(f"<code>1.2.3-{release}</code>", page)
+                listing = (site / "packages/index.html").read_text()
+                self.assertIn(f'href="{packages.releases}/tag/{tag}"', listing)
+                for arch in packages.architectures:
+                    self.assertIn(f'href="{packages.releases}/download/{tag}/kavita-1.2.3-{release}.{arch}.rpm"', listing)
+                self.assertEqual(before, {p: p.read_bytes() for p in (self.root / "stable").rglob("*") if p.is_file()})
+
     def test_version_tag_mismatch_is_rejected_after_signature_verification(self):
         self.catalogs(tag="v9.9.9")
         with patch.object(packages, "verify_metadata") as verify:

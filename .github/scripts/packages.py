@@ -172,7 +172,9 @@ def render():
             builds = {arch: package(channel, arch, tag, home, primary, signer) for arch in architectures}
             versions = {item[0] for item in builds.values()}
             require(len(versions) == 1, f"Version mismatch for {channel}")
-            version = versions.pop()
+            # Retain the full RPM identity for validation and download links;
+            # public labels display only the upstream Kavita version.
+            version = versions.pop().split("-", 1)[0]
             date = max(item[1] for item in builds.values())
             panels.append(instructions(version))
             downloads = "".join(f"<tr><th scope='row'>{label}</th><td>{builds[arch][2]}</td></tr>"
