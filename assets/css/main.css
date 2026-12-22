@@ -176,3 +176,18 @@ footer a, footer span { color: var(--quiet); }
 .wiki-content table th, .wiki-content table td { vertical-align: top; padding-right: 12px; }
 .wiki-content table th:first-child { width: 28%; }
 .wiki-content > section > h3 { margin: 24px 0 10px; }
+
+.service-paths { margin: 0; font-size: .93rem; }
+.service-paths > div {
+  display: grid;
+  grid-template-columns: 35% minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.service-paths dt { font-weight: 600; }
+.service-paths dd { display: flex; flex-wrap: wrap; column-gap: 16px; }
+.service-paths code { margin: 0; font-size: .91em; }
+@media (max-width: 600px) {
+  .service-paths > div { grid-template-columns: 1fr; row-gap: 2px; }
+}
