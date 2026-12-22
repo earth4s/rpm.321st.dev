@@ -65,10 +65,11 @@ systemctl is-active kavita.service</code></pre>
         </section>
         <section id="service-differences">
           <h2>How the RPM service differs from the Linux example</h2>
-          <p>The <a href="https://wiki.kavitareader.com/installation/native/">official Linux installation guide</a> shows how to create a service for a manual installation. The RPM installs its own service unit. Keep the packaged unit and use a systemd override for local changes.</p>
+          <p>The RPM installs a service file that tells Linux how to start and stop Kavita. If you’re following the <a href="https://wiki.kavitareader.com/installation/native/">official Linux installation guide</a>, you can skip the step where you create that file.</p>
+          <p>If you want to change how Kavita runs, <a href="#service-settings">save your settings in a separate file</a> so package updates won’t overwrite them.</p>
           <h3>RPM paths</h3>
           <dl class="service-paths">
-            <div><dt>Service unit</dt><dd><code>/usr/lib/systemd/system/<wbr>kavita.service</code></dd></div>
+            <div><dt>Service file</dt><dd><code>/usr/lib/systemd/system/<wbr>kavita.service</code></dd></div>
             <div><dt>Working directory</dt><dd><code>/usr/lib/kavita</code></dd></div>
             <div><dt>Executable</dt><dd><code>/usr/lib/kavita/Kavita</code></dd></div>
             <div><dt>Startup helper</dt><dd><code>/usr/lib/kavita/kavita-prepare</code></dd></div>
@@ -80,7 +81,7 @@ systemctl is-active kavita.service</code></pre>
           </dl>
           <h3>Linux example paths</h3>
           <dl class="service-paths">
-            <div><dt>Service unit</dt><dd><code>/etc/systemd/system/<wbr>kavita.service</code></dd></div>
+            <div><dt>Service file</dt><dd><code>/etc/systemd/system/<wbr>kavita.service</code></dd></div>
             <div><dt>Working directory</dt><dd><code>/opt/Kavita</code></dd></div>
             <div><dt>Executable</dt><dd><code>/opt/Kavita/Kavita</code></dd></div>
           </dl>
@@ -104,11 +105,11 @@ systemctl is-active kavita.service</code></pre>
             <li><code>ProtectSystem=full</code> makes system software and configuration paths read-only to the service. The service home remains writable. Filesystem permissions and ACLs control library access.</li>
           </ul>
           <p>These settings are described in the systemd documentation for <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html">execution restrictions</a>, <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html">service timeouts</a>, and <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.kill.html">process termination</a>.</p>
-          <h3>Inspect or customize the installed service</h3>
-          <p>Local overrides and system defaults can change the effective settings. Inspect the unit and its stop behavior with these commands.</p>
+          <h3 id="service-settings">View or change how Kavita runs</h3>
+          <p>These commands show the service file, any changes you’ve made, and how Linux stops Kavita.</p>
           <pre><code>systemctl cat kavita.service
 systemctl show kavita.service -p KillMode -p TimeoutStopUSec</code></pre>
-          <p>Use a drop-in override to keep local changes across package updates.</p>
+          <p>The first command below opens a separate file for your settings. After you save and close it, run the next two commands to apply your changes and restart Kavita.</p>
           <pre><code>sudo systemctl edit kavita.service
 sudo systemctl daemon-reload
 sudo systemctl restart kavita.service</code></pre>
