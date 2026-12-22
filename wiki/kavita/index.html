@@ -66,9 +66,10 @@ systemctl is-active kavita.service</code></pre>
           <h2>Configuration and library access</h2>
           <p>Configuration is stored in <code>/var/lib/kavita/config</code>. Back up this directory before upgrading or changing package sources.</p>
           <p>The RPM uses the <code>kavita</code> service account. For a local library with POSIX ACLs, replace <code>/mnt/library</code> below with your media directory. Keep the media owned by a separate account and make sure <code>kavita</code> can traverse each parent directory.</p>
-          <p>Review existing ACLs first: <code>setfacl</code> can recalculate their permission masks.</p>
+          <p>Grant traversal on each parent of your library; the example below uses <code>/mnt</code>. Adjust this step for your path. Review existing ACLs first: <code>setfacl</code> can recalculate their permission masks.</p>
           <pre><code>library=/mnt/library
 sudo dnf install acl
+sudo setfacl -m u:kavita:--x /mnt
 sudo find "$library" -type d -exec setfacl -m u:kavita:r-x,d:u:kavita:r-x {} +
 sudo find "$library" -type f -exec setfacl -m u:kavita:r-- {} +
 sudo -u kavita ls "$library"</code></pre>
