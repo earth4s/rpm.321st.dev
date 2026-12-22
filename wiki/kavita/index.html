@@ -65,32 +65,50 @@ systemctl is-active kavita.service</code></pre>
         </section>
         <section id="service-differences">
           <h2>How the RPM service differs from the Linux example</h2>
-          <p>The <a href="https://wiki.kavitareader.com/installation/native/">official Linux installation guide</a> provides a service example for a manual installation under <code>/opt/Kavita</code>. The RPM supplies its own unit for the packaged layout. Use the packaged service rather than replacing it with that example.</p>
+          <p>The <a href="https://wiki.kavitareader.com/installation/native/">official Linux installation guide</a> shows how to create a service for a manual installation. The RPM installs its own service unit. Keep the packaged unit and use a systemd override for local changes.</p>
+          <h3>RPM paths</h3>
+          <dl class="service-paths">
+            <div><dt>Service unit</dt><dd><code>/usr/lib/systemd/system/<wbr>kavita.service</code></dd></div>
+            <div><dt>Working directory</dt><dd><code>/usr/lib/kavita</code></dd></div>
+            <div><dt>Executable</dt><dd><code>/usr/lib/kavita/Kavita</code></dd></div>
+            <div><dt>Startup helper</dt><dd><code>/usr/lib/kavita/kavita-prepare</code></dd></div>
+            <div><dt>Service home</dt><dd><code>/var/lib/kavita</code></dd></div>
+            <div><dt>Configuration symlink</dt><dd><code>/usr/lib/kavita/config</code></dd></div>
+            <div><dt>Configuration and database</dt><dd><code>/var/lib/kavita/config</code></dd></div>
+            <div><dt>Settings file</dt><dd><code>/var/lib/kavita/config/<wbr>appsettings.json</code></dd></div>
+            <div><dt>Private temporary directories</dt><dd><code>/tmp</code> <code>/var/tmp</code></dd></div>
+          </dl>
+          <h3>Linux example paths</h3>
+          <dl class="service-paths">
+            <div><dt>Service unit</dt><dd><code>/etc/systemd/system/<wbr>kavita.service</code></dd></div>
+            <div><dt>Working directory</dt><dd><code>/opt/Kavita</code></dd></div>
+            <div><dt>Executable</dt><dd><code>/opt/Kavita/Kavita</code></dd></div>
+          </dl>
+          <h3>Service behavior</h3>
           <table aria-label="RPM service differences">
             <thead><tr><th scope="col">Area</th><th scope="col">RPM behavior and purpose</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Unit file</th><td>The RPM installs <code>/usr/lib/systemd/system/kavita.service</code>. The manual guide places a locally maintained unit in <code>/etc/systemd/system</code>. Keep local changes in a systemd override so they survive package updates.</td></tr>
-              <tr><th scope="row">Program paths</th><td><code>WorkingDirectory</code> is <code>/usr/lib/kavita</code>, and <code>ExecStart</code> runs <code>/usr/lib/kavita/Kavita</code>, instead of the example’s <code>/opt/Kavita</code> paths. Program files remain owned by the package; do not recursively change their owner to <code>kavita</code>.</td></tr>
-              <tr><th scope="row">Service account</th><td>Both use the <code>kavita</code> user and group. The RPM creates a system account with a non-login shell when the account does not already exist, so the guide’s manual account-creation step is unnecessary. Library permissions still need to be granted separately.</td></tr>
-              <tr><th scope="row">Persistent data</th><td><code>StateDirectory=kavita</code> gives the service a writable <code>/var/lib/kavita</code> directory with mode <code>0750</code>. <code>HOME</code> points there. The application’s <code>/usr/lib/kavita/config</code> path links to <code>/var/lib/kavita/config</code>, keeping configuration and database files outside the program directory.</td></tr>
-              <tr><th scope="row">Startup preparation</th><td><code>ExecStartPre</code> runs <code>kavita-prepare</code> to create the configuration directory and seed <code>appsettings.json</code> if it is absent. An existing settings file is preserved. The service also explicitly sets <code>ASPNETCORE_ENVIRONMENT=Production</code>.</td></tr>
+              <tr><th scope="row">Program files</th><td><code>WorkingDirectory</code> and <code>ExecStart</code> use the RPM working directory and executable listed above. Keep the program files owned by <code>root</code>. Do not transfer ownership to <code>kavita</code>.</td></tr>
+              <tr><th scope="row">Service account</th><td>Both installations use the <code>kavita</code> user and group. The RPM creates a non-login system account if needed. Grant library access separately.</td></tr>
+              <tr><th scope="row">Persistent data</th><td><code>StateDirectory=kavita</code> creates the writable service home with mode <code>0750</code>. The service sets <code>HOME</code> to that directory. The configuration symlink points to the configuration and database directory, keeping data separate from program files.</td></tr>
+              <tr><th scope="row">Startup preparation</th><td><code>ExecStartPre</code> runs the startup helper. The helper creates the configuration directory and copies default settings only if the settings file is missing. The service sets <code>ASPNETCORE_ENVIRONMENT=Production</code>.</td></tr>
               <tr><th scope="row">Restart delay</th><td>Both restart after failures. The RPM adds <code>RestartSec=5s</code>, delaying another start attempt by five seconds.</td></tr>
               <tr><th scope="row">Stopping</th><td>The RPM does not set the example’s <code>TimeoutStopSec=20</code> or <code>KillMode=process</code>. It inherits the system manager’s stop timeout and systemd’s default <code>KillMode=control-group</code>, which stops remaining child processes as well as the main service process.</td></tr>
             </tbody>
           </table>
           <h3>Additional service restrictions</h3>
           <ul>
-            <li><code>UMask=0027</code> removes access for other users and group write access from newly created files and directories; the application can use more restrictive permissions.</li>
+            <li><code>UMask=0027</code> removes access for other users and group write access from newly created files and directories. The application can use more restrictive permissions.</li>
             <li><code>NoNewPrivileges=true</code> prevents the service and its children from gaining additional privileges through executable files.</li>
-            <li><code>PrivateTmp=true</code> isolates the service’s temporary directories from the host’s normal <code>/tmp</code> and <code>/var/tmp</code> view. Do not use those host directories as library locations.</li>
-            <li><code>ProtectSystem=full</code> makes system software and configuration paths read-only to the service. Persistent application data stays under <code>/var/lib/kavita</code>; library access is governed by its filesystem permissions and ACLs.</li>
+            <li><code>PrivateTmp=true</code> gives Kavita its own view of the temporary directories listed above. Keep media libraries outside those directories.</li>
+            <li><code>ProtectSystem=full</code> makes system software and configuration paths read-only to the service. The service home remains writable. Filesystem permissions and ACLs control library access.</li>
           </ul>
           <p>These settings are described in the systemd documentation for <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html">execution restrictions</a>, <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html">service timeouts</a>, and <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.kill.html">process termination</a>.</p>
           <h3>Inspect or customize the installed service</h3>
-          <p>Local overrides and system defaults can change the effective settings. Inspect the unit and its stop behavior with:</p>
+          <p>Local overrides and system defaults can change the effective settings. Inspect the unit and its stop behavior with these commands.</p>
           <pre><code>systemctl cat kavita.service
 systemctl show kavita.service -p KillMode -p TimeoutStopUSec</code></pre>
-          <p>For local changes, use a drop-in override rather than editing the RPM-owned unit:</p>
+          <p>Use a drop-in override to keep local changes across package updates.</p>
           <pre><code>sudo systemctl edit kavita.service
 sudo systemctl daemon-reload
 sudo systemctl restart kavita.service</code></pre>
