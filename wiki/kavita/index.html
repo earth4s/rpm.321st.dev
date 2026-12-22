@@ -65,7 +65,7 @@ systemctl is-active kavita.service</code></pre>
         </section>
         <section id="service-differences">
           <h2>How the RPM service differs from the Linux example</h2>
-          <p>The RPM installs a service file that tells Linux how to start and stop Kavita. If you’re following the <a href="https://wiki.kavitareader.com/installation/native/">official Linux installation guide</a>, you can skip the step where you create that file.</p>
+          <p>The RPM installs a custom service file for Kavita. If you’re following the <a href="https://wiki.kavitareader.com/installation/native/">official Linux installation guide</a>, you can skip creating your own <code>kavita.service</code> file.</p>
           <p>If you want to change how Kavita runs, <a href="#service-settings">save your settings in a separate file</a> so package updates won’t overwrite them.</p>
           <h3>RPM paths</h3>
           <dl class="service-paths">
