@@ -171,3 +171,8 @@ footer a, footer span { color: var(--quiet); }
   .wiki-layout { grid-template-columns: 1fr; gap: 28px; }
   .wiki-toc { width: 100%; }
 }
+
+.wiki-content table td { text-align: left; }
+.wiki-content table th, .wiki-content table td { vertical-align: top; padding-right: 12px; }
+.wiki-content table th:first-child { width: 28%; }
+.wiki-content > section > h3 { margin: 24px 0 10px; }
