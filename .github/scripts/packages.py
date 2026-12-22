@@ -73,13 +73,14 @@ def validate_catalogs(index):
     return entries[types.index("primary")]
 
 
-def package(channel, arch, tag, home, primary):
+def package(channel, arch, tag, home, primary, signer):
     directory = root / channel / arch / "repodata"
     index = directory / "repomd.xml"
     require(all(not path.is_symlink() for path in
                 (root / channel, root / channel / arch, directory, index)),
             "Linked metadata paths are forbidden")
-    verify_metadata(index, home, tag.rsplit("-key-", 1)[1], primary)
+    require(re.fullmatch(r"[A-F0-9]{40}", signer), "Invalid signing fingerprint")
+    verify_metadata(index, home, signer, primary)
     entry = validate_catalogs(index)
     checksum = entry.find(f"{repo_ns}checksum")
     digest = checksum.text
@@ -96,6 +97,11 @@ def package(channel, arch, tag, home, primary):
     version = pkg.find(f"{common}version")
     evr = f"{version.attrib['ver']}-{version.attrib['rel']}"
     require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)*-[A-Za-z0-9._]+", evr), "Invalid package version")
+    if tag.startswith("v"):
+        expected_tag = "v" + version.attrib["ver"]
+        if version.attrib["rel"] != "1":
+            expected_tag += "-" + version.attrib["rel"]
+        require(tag == expected_tag, "Release tag and RPM version disagree")
     location = pkg.find(f"{common}location")
     base = f"{releases}/download/{tag}/"
     rpm = f"kavita-{evr}.{arch}.rpm"
@@ -135,10 +141,13 @@ def channel_tag(channel, signer):
     require(directory.is_dir() and not directory.is_symlink()
             and repo.is_file() and not repo.is_symlink(), f"Invalid channel paths: {channel}")
     tag = (directory / "latest-release").read_text().strip()
-    require(re.fullmatch(fr"rpm-{channel}-[A-Za-z0-9.-]+-key-[A-F0-9]{{40}}", tag),
-            "Unexpected release tag")
-    require(tag.rsplit("-key-", 1)[1] == signer,
-            f"Metadata signer does not match advertised signing fingerprint: {channel}")
+    version_tag = re.fullmatch(r"v[0-9]+(?:\.[0-9]+){1,3}(?:-[1-9][0-9]*)?", tag)
+    legacy_tag = re.fullmatch(fr"rpm-{channel}-[A-Za-z0-9.-]+-key-[A-F0-9]{{40}}", tag)
+    require(version_tag or legacy_tag, "Unexpected release tag")
+    require(re.fullmatch(r"[A-F0-9]{40}", signer), "Invalid signing fingerprint")
+    if legacy_tag:
+        require(tag.rsplit("-key-", 1)[1] == signer,
+                f"Metadata signer does not match advertised signing fingerprint: {channel}")
     return tag
 
 
@@ -160,7 +169,7 @@ def render():
                         f"gpgkey={url}/keys/RPM-GPG-KEY-321st", "enabled=1"}
             require(len(config) == len(expected) + 1 and config[0] == f"[kavita-{channel}]"
                     and set(config[1:]) == expected, "Unexpected repository configuration")
-            builds = {arch: package(channel, arch, tag, home, primary) for arch in architectures}
+            builds = {arch: package(channel, arch, tag, home, primary, signer) for arch in architectures}
             versions = {item[0] for item in builds.values()}
             require(len(versions) == 1, f"Version mismatch for {channel}")
             version = versions.pop()

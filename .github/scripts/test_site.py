@@ -30,20 +30,20 @@ class SiteTests(unittest.TestCase):
         self.directory = self.root / "stable" / "x86_64" / "repodata"
         self.index = self.directory / "repomd.xml"
 
-    def catalogs(self, channel="stable", arch="x86_64"):
+    def catalogs(self, channel="stable", arch="x86_64", tag=None, release="1"):
         self.directory = self.root / channel / arch / "repodata"
         self.directory.mkdir(parents=True)
         self.index = self.directory / "repomd.xml"
-        tag = f"rpm-{channel}-1.2.3-key-{SIGNER}"
+        tag = tag or f"rpm-{channel}-1.2.3-key-{SIGNER}"
         common = packages.common
         metadata = ET.Element(common + "metadata")
         pkg = ET.SubElement(metadata, common + "package")
         ET.SubElement(pkg, common + "name").text = "kavita"
         ET.SubElement(pkg, common + "arch").text = arch
-        ET.SubElement(pkg, common + "version", ver="1.2.3", rel="1")
+        ET.SubElement(pkg, common + "version", ver="1.2.3", rel=release)
         ET.SubElement(pkg, common + "location", {
             "{http://www.w3.org/XML/1998/namespace}base": f"{packages.releases}/download/{tag}/",
-            "href": f"kavita-1.2.3-1.{arch}.rpm"})
+            "href": f"kavita-1.2.3-{release}.{arch}.rpm"})
         ET.SubElement(pkg, common + "size", package="1234")
         ET.SubElement(pkg, common + "time", build="1767225600")
         document = ET.Element(packages.repo_ns + "repomd")
@@ -84,7 +84,7 @@ class SiteTests(unittest.TestCase):
                         path.unlink()
                     with patch.object(packages, "verify_metadata"):
                         with self.assertRaises(ValueError):
-                            packages.package("stable", "x86_64", tag, "unused", SIGNER)
+                            packages.package("stable", "x86_64", tag, "unused", SIGNER, SIGNER)
                     path.write_bytes(original)
 
     def test_catalog_path_traversal_is_rejected(self):
@@ -127,8 +127,34 @@ class SiteTests(unittest.TestCase):
                 with self.subTest(channel=channel, arch=arch):
                     tag = self.catalogs(channel, arch)
                     with patch.object(packages, "verify_metadata"):
-                        result = packages.package(channel, arch, tag, "unused", SIGNER)
+                        result = packages.package(channel, arch, tag, "unused", SIGNER, SIGNER)
                     self.assertIn(f'aria-label="Download RPM: {channel} {arch}"', result[2])
+
+    def test_version_tags_remain_bound_to_signed_package_version(self):
+        for tag, release in (("v1.2.3", "1"), ("v1.2.3-2", "2")):
+            with self.subTest(tag=tag):
+                shutil.rmtree(self.root / "stable", ignore_errors=True)
+                self.catalogs(tag=tag, release=release)
+                (self.root / "stable" / "latest-release").write_text(tag)
+                (self.root / "kavita-stable.repo").write_text("placeholder")
+                self.assertEqual(packages.channel_tag("stable", SIGNER), tag)
+                with patch.object(packages, "verify_metadata") as verify:
+                    result = packages.package("stable", "x86_64", tag, "unused", SIGNER, SIGNER)
+                    self.assertEqual(result[0], "1.2.3-" + release)
+                    verify.assert_called_once_with(self.index, "unused", SIGNER, SIGNER)
+
+    def test_version_tag_mismatch_is_rejected_after_signature_verification(self):
+        self.catalogs(tag="v9.9.9")
+        with patch.object(packages, "verify_metadata") as verify:
+            with self.assertRaisesRegex(ValueError, "Release tag and RPM version"):
+                packages.package("stable", "x86_64", "v9.9.9", "unused", SIGNER, SIGNER)
+            verify.assert_called_once()
+
+    def test_version_tag_still_requires_valid_signature(self):
+        self.catalogs(tag="v1.2.3")
+        with patch.object(packages, "verify_metadata", side_effect=ValueError("bad signature")):
+            with self.assertRaisesRegex(ValueError, "bad signature"):
+                packages.package("stable", "x86_64", "v1.2.3", "unused", SIGNER, SIGNER)
 
     def test_absent_channel_and_repo_are_skipped(self):
         self.assertIsNone(packages.channel_tag("stable", SIGNER))
