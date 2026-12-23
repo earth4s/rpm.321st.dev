@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Homepage package guide | 321st RPM Repository</title>
+  <meta name="description" content="Install and manage the unofficial Homepage RPM including package details, service setup, updates, and troubleshooting.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/main.css">
+  <script src="/assets/js/main.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34">321st RPM Repository</a>
+      <nav aria-label="Main navigation">
+        <a href="/">Home</a> <a href="/packages/">Packages</a> <a href="/wiki/">Package wiki</a> <a href="#key">Signing key</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main">
+    <p class="breadcrumb"><a href="/wiki/">Package wiki</a> / Homepage</p>
+    <h1>Homepage</h1>
+    <p class="intro">A self-hosted services dashboard that runs under systemd. The RPM uses Node.js 24 from your distribution.</p>
+    <h2>Install the stable release</h2>
+    <p>These packages target Rocky Linux 10, RHEL 10 and Fedora on x86_64 or ARM64. Verify the fingerprint below when DNF prompts you to import the key.</p>
+    <pre><code>curl -fsSLo homepage-stable.repo https://rpm.321st.dev/homepage/homepage-stable.repo &amp;&amp;
+sudo install -m 0644 homepage-stable.repo /etc/yum.repos.d/ &amp;&amp;
+sudo dnf --refresh install homepage</code></pre>
+    <h2 id="key">Signing key</h2>
+    <!-- fingerprint -->
+    <a href="/homepage/keys/RPM-GPG-KEY-321st" download>Download public GPG certificate ↓</a>
+    <h2>First start</h2>
+    <p>The service starts automatically on <code>127.0.0.1:3000</code>. A successful health check returns <code>up</code>.</p>
+    <pre><code>systemctl status homepage.service
+curl -fsS http://127.0.0.1:3000/api/healthcheck</code></pre>
+    <p>Customize the dashboard in <code>/etc/homepage/</code>. Configure the listening address, port and allowed hosts in <code>/etc/sysconfig/homepage</code>. For a reverse proxy, add the public hostname to <code>HOMEPAGE_ALLOWED_HOSTS</code> and review the <a href="https://gethomepage.dev/installation/">upstream authentication guide</a>.</p>
+    <pre><code>sudo systemctl restart homepage.service
+sudo journalctl -u homepage.service -n 50</code></pre>
+    <h2>Updates</h2>
+    <p>Back up your configuration and run <code>sudo dnf upgrade homepage</code>. Review any <code>.rpmnew</code> files for changes to the supplied defaults.</p>
+    <p><a href="/packages/#homepage">Package downloads →</a></p>
+  </main>
+  <footer class="wrap">
+    <span>rpm.321st.dev</span>
+    <a href="https://github.com/earth4s/rpm.321st.dev">Website source</a>
+    <a href="https://github.com/earth4s/homepage/tree/rpm">Packaging source</a>
+  </footer>
+</body>
+</html>

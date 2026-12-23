@@ -74,6 +74,7 @@ def render():
     page.write_text(html)
 
 
-with tempfile.TemporaryDirectory() as home:
-    os.environ["GNUPGHOME"] = home
-    render()
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as home:
+        os.environ["GNUPGHOME"] = home
+        render()

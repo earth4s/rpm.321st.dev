@@ -19,3 +19,6 @@ for path in RPM-GPG-KEY-321st FINGERPRINT SIGNING-FINGERPRINT archive; do
 done
 python3 .github/scripts/public_keys.py
 python3 .github/scripts/packages.py
+if [ -d homepage-metadata ]; then
+  python3 .github/scripts/homepage.py
+fi

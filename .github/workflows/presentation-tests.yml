@@ -23,6 +23,12 @@ jobs:
           ref: rpm-builds
           path: rpm-metadata
           persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: earth4s/homepage
+          ref: rpm-builds
+          path: homepage-metadata
+          persist-credentials: false
       - name: Build site with existing signature and certificate validation
         run: bash .github/scripts/build.sh
       - name: Install browser test dependencies

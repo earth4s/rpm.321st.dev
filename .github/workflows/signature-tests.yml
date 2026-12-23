@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, homepage-stable]
   workflow_dispatch:
 
 permissions:
@@ -27,6 +27,12 @@ jobs:
           repository: earth4s/KavitaRPM
           ref: rpm-builds
           path: rpm-metadata
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: earth4s/homepage
+          ref: rpm-builds
+          path: homepage-metadata
           persist-credentials: false
       - name: Build site against published signed catalogs
         run: bash .github/scripts/build.sh

@@ -73,11 +73,11 @@ def validate_catalogs(index):
     return entries[types.index("primary")]
 
 
-def package(channel, arch, tag, home, primary, signer):
-    directory = root / channel / arch / "repodata"
+def package(channel, arch, tag, home, primary, signer, *, name="kavita", base_path=None, release_url=None):
+    directory = (base_path or root) / channel / arch / "repodata"
     index = directory / "repomd.xml"
     require(all(not path.is_symlink() for path in
-                (root / channel, root / channel / arch, directory, index)),
+                (directory.parent.parent, directory.parent, directory, index, directory / "repomd.xml.asc")),
             "Linked metadata paths are forbidden")
     require(re.fullmatch(r"[A-F0-9]{40}", signer), "Invalid signing fingerprint")
     verify_metadata(index, home, signer, primary)
@@ -92,7 +92,7 @@ def package(channel, arch, tag, home, primary, signer):
     data = (directory / filename).read_bytes()
     require(hashlib.sha256(data).hexdigest() == digest, "Catalog checksum mismatch")
     pkg, = ET.fromstring(gzip.decompress(data)).findall(f"{common}package")
-    require(pkg.findtext(f"{common}name") == "kavita" and pkg.findtext(f"{common}arch") == arch,
+    require(pkg.findtext(f"{common}name") == name and pkg.findtext(f"{common}arch") == arch,
             "Unexpected package or architecture")
     version = pkg.find(f"{common}version")
     evr = f"{version.attrib['ver']}-{version.attrib['rel']}"
@@ -103,8 +103,8 @@ def package(channel, arch, tag, home, primary, signer):
             expected_tag += "-" + version.attrib["rel"]
         require(tag == expected_tag, "Release tag and RPM version disagree")
     location = pkg.find(f"{common}location")
-    base = f"{releases}/download/{tag}/"
-    rpm = f"kavita-{evr}.{arch}.rpm"
+    base = f"{release_url or releases}/download/{tag}/"
+    rpm = f"{name}-{evr}.{arch}.rpm"
     require(location.get("{http://www.w3.org/XML/1998/namespace}base") == base
             and location.get("href") == rpm, "Release and catalog disagree")
     size = int(pkg.find(f"{common}size").attrib["package"]) / (1024 ** 2)
