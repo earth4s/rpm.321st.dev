@@ -5,6 +5,30 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 
+async function checkIssueLinks(page, pathname) {
+  const footer = page.locator('footer');
+  const siteReport = footer.getByRole('link', { name: 'Report a website issue', exact: true });
+  assert(await siteReport.isVisible(), pathname);
+  assert.equal(await siteReport.getAttribute('href'), 'https://github.com/earth4s/rpm.321st.dev/issues/new');
+  assert.equal(await footer.locator('a[href*="KavitaRPM/issues"]').count(), 0);
+
+  const locations = {
+    '/packages/': '#kavita',
+    '/wiki/': 'article:has(a[href="/wiki/kavita/"])',
+    '/wiki/kavita/': '#overview',
+  };
+  if (locations[pathname]) {
+    const rpmReport = page.locator(locations[pathname]).getByRole('link', { name: 'Report a Kavita RPM issue', exact: true });
+    assert(await rpmReport.isVisible(), pathname);
+    assert.equal(await rpmReport.getAttribute('href'), 'https://github.com/earth4s/KavitaRPM/issues/new');
+  }
+  if (pathname === '/wiki/kavita/') {
+    const issues = page.locator('#resources').getByRole('link', { name: 'View existing Kavita RPM issues', exact: true });
+    assert(await issues.isVisible(), pathname);
+    assert.equal(await issues.getAttribute('href'), 'https://github.com/earth4s/KavitaRPM/issues');
+  }
+}
+
 (async () => {
   const root = path.resolve('_site');
   const primary = fs.readFileSync(path.join(root, 'kavita/keys/FINGERPRINT'), 'utf8').trim();
@@ -33,6 +57,7 @@ const os = require('node:os');
         });
         for (const pathname of ['/', '/kavita/keys/']) {
           await page.goto('http://localhost' + pathname);
+          await checkIssueLinks(page, pathname);
           const body = await page.locator('body').innerText();
           assert(!body.includes(signer));
           assert(!/signing subkey|SIGNING-FINGERPRINT|rotation|upcoming|archived/i.test(body));
@@ -72,8 +97,9 @@ const os = require('node:os');
           assert.deepEqual(errors, []);
           console.log(`${pathname} ${width}px ${colorScheme}: one primary fingerprint, contained layout, copy passed`);
         }
-        for (const pathname of ['/wiki/', '/wiki/kavita/', '/packages/']) {
+        for (const pathname of ['/wiki/', '/wiki/kavita/', '/packages/', '/404.html']) {
           await page.goto('http://localhost' + pathname);
+          await checkIssueLinks(page, pathname);
           assert(await page.getByRole('heading', { level: 1 }).isVisible());
           const geometry = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
           assert(geometry.scroll <= geometry.width + 1, `${pathname}: ${JSON.stringify(geometry)}`);
@@ -91,7 +117,7 @@ const os = require('node:os');
             assert(await page.getByRole('navigation', { name: 'On this page' }).isVisible());
             assert((await page.locator('pre').first().innerText()).includes('curl -fsSLo kavita-stable.repo'));
           }
-          if ([1440, 390].includes(width)) {
+          if (pathname !== '/404.html' && [1440, 390].includes(width)) {
             await page.screenshot({ path: path.join(screenshots, `${pathname === '/wiki/kavita/' ? 'kavita-guide' : pathname === '/wiki/' ? 'wiki' : 'packages'}-${width}-${colorScheme}.png`), fullPage: true });
           }
           assert.deepEqual(errors, []);
