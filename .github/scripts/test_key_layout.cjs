@@ -22,6 +22,11 @@ async function checkIssueLinks(page, pathname) {
     assert(await rpmReport.isVisible(), pathname);
     assert.equal(await rpmReport.getAttribute('href'), 'https://github.com/earth4s/KavitaRPM/issues/new');
   }
+  if (pathname === '/wiki/kavita/') {
+    const issues = page.locator('#resources').getByRole('link', { name: 'View existing Kavita RPM issues', exact: true });
+    assert(await issues.isVisible(), pathname);
+    assert.equal(await issues.getAttribute('href'), 'https://github.com/earth4s/KavitaRPM/issues');
+  }
 }
 
 (async () => {
